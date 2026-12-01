@@ -8,9 +8,11 @@ import {
   formatDateOnly,
   formatInstant,
 } from "@scholar/domain";
+import { AI_DATA_USE_NOTICE, getTaskAssistance } from "@scholar/services";
 import { requirePageUser } from "@/lib/session";
 import { db } from "@/lib/db";
-import { linkCandidates } from "@/lib/services";
+import { aiAvailability, linkCandidates } from "@/lib/services";
+import { AssistancePanel } from "@/components/assistance-panel";
 import { AssignmentPicker, ConfirmLinkButton, UnlinkButton } from "@/components/task-link-actions";
 import { ManualContextForm } from "@/components/manual-context-form";
 
@@ -51,6 +53,10 @@ export default async function TaskPage(props: { params: Promise<{ id: string }> 
   const allAssignments =
     a || !candidates?.canvasConnected ? [] : await listAssignmentsForMatching(db(), user.id);
   const rubric = (a?.rubric as Array<{ description: string; points: number | null }> | null) ?? [];
+  const assistance = await getTaskAssistance(
+    { db: db(), now: new Date(), ai: aiAvailability() },
+    { userId: user.id, taskId: ctx.id, timeZone: tz },
+  );
 
   return (
     <>
@@ -262,6 +268,15 @@ export default async function TaskPage(props: { params: Promise<{ id: string }> 
           </ul>
         ) : null}
       </section>
+
+      {assistance ? (
+        <AssistancePanel
+          taskId={ctx.id}
+          view={assistance}
+          notice={AI_DATA_USE_NOTICE}
+          timeZone={tz}
+        />
+      ) : null}
 
       <section className="card" aria-labelledby="task-heading">
         <h2 id="task-heading">In Google Tasks</h2>

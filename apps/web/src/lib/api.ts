@@ -18,6 +18,12 @@ export type ErrorCode =
   | "conflict"
   | "invalid_request"
   | "capability_unavailable"
+  | "consent_required"
+  | "policy_blocked"
+  | "budget_exceeded"
+  | "stale"
+  | "expired"
+  | "idempotency_key_reused"
   | "rate_limited"
   | "internal_error";
 
@@ -29,6 +35,12 @@ const STATUS: Record<ErrorCode, number> = {
   conflict: 409,
   invalid_request: 422,
   capability_unavailable: 403,
+  consent_required: 403,
+  policy_blocked: 422,
+  budget_exceeded: 422,
+  stale: 409,
+  expired: 410,
+  idempotency_key_reused: 409,
   rate_limited: 429,
   internal_error: 500,
 };
@@ -38,6 +50,7 @@ export class ApiError extends Error {
     readonly code: ErrorCode,
     message: string,
     readonly retryable = false,
+    readonly details?: Record<string, unknown>,
   ) {
     super(message);
   }
@@ -54,9 +67,35 @@ export function jsonData(data: unknown, requestId: string, status = 200) {
 
 function jsonError(e: ApiError, requestId: string) {
   return NextResponse.json(
-    { error: { code: e.code, message: e.message, retryable: e.retryable }, requestId },
+    {
+      error: {
+        code: e.code,
+        message: e.message,
+        retryable: e.retryable,
+        ...(e.details ? { details: e.details } : {}),
+      },
+      requestId,
+    },
     { status: STATUS[e.code], headers: { "x-request-id": requestId, "cache-control": "no-store" } },
   );
+}
+
+/** Map a service outcome onto the API envelope (errors keep their safe code and details). */
+export function outcomeResponse<T>(
+  outcome:
+    | { ok: true; status: number; data: T }
+    | {
+        ok: false;
+        status: number;
+        code: string;
+        message: string;
+        details?: Record<string, unknown>;
+      },
+  requestId: string,
+): Response {
+  if (outcome.ok) return jsonData(outcome.data, requestId, outcome.status);
+  const code = (outcome.code in STATUS ? outcome.code : "invalid_request") as ErrorCode;
+  return jsonError(new ApiError(code, outcome.message, false, outcome.details), requestId);
 }
 
 export const uuidSchema = z.uuid();

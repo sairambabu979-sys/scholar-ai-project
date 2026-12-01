@@ -27,8 +27,15 @@ confirm), see the description as safe plain text, your own submission state, and
 effective deadline with its source. Without an institution-approved developer key, live mode
 shows "Canvas connection unavailable" and you add assignment details by hand.
 
-Not built yet (and never faked): AI assistance, approvals, study tools, task completion,
-export/deletion, deployment. See
+**Phase 4 (approval-first AI assistance)** — implemented and tested with a labelled mock AI
+provider; **no real model has been called** (no API key yet). On a task page you set what the
+course allows, prepare a request (explain, outline, draft, or review your own work), and see
+exactly what would be sent, the rule applied, the cost ceiling and the effects before you
+approve. Approval is single-use and expires; the worker re-checks everything before calling the
+model, validates the output against your sources, and saves a versioned result you can edit,
+mark reviewed, or download as Markdown. Nothing is ever submitted to Canvas.
+
+Not built yet (and never faked): study tools, task completion, export/deletion, deployment. See
 [`docs/PROVIDER_ACCESS.md`](docs/PROVIDER_ACCESS.md) for the external prerequisites.
 
 ## Quick start (local, mock mode)

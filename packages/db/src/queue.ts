@@ -76,7 +76,10 @@ export interface EnqueueResult {
   deduplicated: boolean;
 }
 
-export async function enqueueJob(db: Db, input: EnqueueInput): Promise<EnqueueResult> {
+export async function enqueueJob(
+  db: Db | Prisma.TransactionClient,
+  input: EnqueueInput,
+): Promise<EnqueueResult> {
   const payloadJson = JSON.stringify(input.payload);
   if (Buffer.byteLength(payloadJson) > MAX_PAYLOAD_BYTES) {
     throw new Error("Job payload exceeds bound; store references, not content");
@@ -270,4 +273,22 @@ export async function cancelJobsForIntegration(
 export async function isJobCancelRequested(db: Db, jobId: string): Promise<boolean> {
   const job = await db.job.findUnique({ where: { id: jobId }, select: { cancelRequested: true } });
   return job?.cancelRequested ?? true;
+}
+
+/** Cancel one owned job: queued → `cancelled` now; running → `cancel_requested`. */
+export async function cancelJob(
+  db: Db | Prisma.TransactionClient,
+  userId: string,
+  jobId: string,
+  now: Date,
+): Promise<"cancelled" | "signalled" | "none"> {
+  const cancelled = await db.$executeRaw`
+    UPDATE jobs SET status = 'cancelled', dedupe_key = NULL, cancel_requested = true,
+      finished_at = ${now}::timestamptz, updated_at = now()
+    WHERE id = ${jobId}::uuid AND user_id = ${userId}::uuid AND status = 'queued'`;
+  if (cancelled) return "cancelled";
+  const signalled = await db.$executeRaw`
+    UPDATE jobs SET cancel_requested = true, updated_at = now()
+    WHERE id = ${jobId}::uuid AND user_id = ${userId}::uuid AND status = 'running'`;
+  return signalled ? "signalled" : "none";
 }
