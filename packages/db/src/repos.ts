@@ -23,7 +23,13 @@ export async function getProfile(db: Db, userId: string) {
     where: { userId },
     create: { userId },
     update: {},
-    select: { syncEnabled: true, onboardingCompletedAt: true, aiDataUseConsent: true },
+    select: {
+      syncEnabled: true,
+      onboardingCompletedAt: true,
+      aiDataUseConsent: true,
+      aiDataUseNoticeVersion: true,
+      aiDailyLimitUsd: true,
+    },
   });
   return { ...user, timezone: user.timezone ?? "UTC", preference };
 }
@@ -31,7 +37,13 @@ export async function getProfile(db: Db, userId: string) {
 export async function updatePreferences(
   db: Db,
   userId: string,
-  input: { timezone?: string; syncEnabled?: boolean; onboardingCompleted?: boolean },
+  input: {
+    timezone?: string;
+    syncEnabled?: boolean;
+    onboardingCompleted?: boolean;
+    /** Student's own rolling-24h AI spend limit; null clears it (deployment limit applies). */
+    aiDailyLimitUsd?: number | null;
+  },
   requestId?: string,
 ) {
   return db.$transaction(async (tx) => {
@@ -41,6 +53,9 @@ export async function updatePreferences(
     const data: Prisma.PreferenceUpdateInput = {};
     if (input.syncEnabled !== undefined) data.syncEnabled = input.syncEnabled;
     if (input.onboardingCompleted) data.onboardingCompletedAt = new Date();
+    if (input.aiDailyLimitUsd !== undefined)
+      data.aiDailyLimitUsd =
+        input.aiDailyLimitUsd === null ? null : input.aiDailyLimitUsd.toFixed(2);
     await tx.preference.upsert({
       where: { userId },
       create: { userId, ...data } as Prisma.PreferenceUncheckedCreateInput,

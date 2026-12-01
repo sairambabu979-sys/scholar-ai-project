@@ -5,7 +5,15 @@ import { fileURLToPath } from "node:url";
 import { loadEnvFiles } from "@scholar/config/load-env";
 import { ConfigError, getEnv } from "@scholar/config";
 import { createPrismaClient } from "@scholar/db";
-import { canvasOAuthFromEnv, googleTasksOAuthFromEnv, keyringFromEnv } from "@scholar/services";
+import {
+  aiAvailabilityFromEnv,
+  canvasOAuthFromEnv,
+  expireDueProposals,
+  googleTasksOAuthFromEnv,
+  keyringFromEnv,
+} from "@scholar/services";
+import { AiProviderError, createAnthropicProvider, type AiProvider } from "@scholar/ai";
+import { createMockAiProvider } from "@scholar/testing";
 import { createGuardedFetch } from "@scholar/security";
 import { systemClock } from "@scholar/domain";
 import { createLogger } from "@scholar/security";
@@ -56,6 +64,25 @@ const canvasClientFor = createCanvasClientFactory({
         }
       : undefined,
 });
+const ai = aiAvailabilityFromEnv(env);
+/**
+ * Mock mode: the labelled mock provider (no model call). Live mode: the Claude adapter, only
+ * when an API key is configured. Otherwise a provider that refuses every call, so approved
+ * work is invalidated rather than silently served by mock output.
+ */
+const unavailableProvider: AiProvider = {
+  id: "unavailable",
+  simulated: false,
+  generate: async () => {
+    throw new AiProviderError("fatal", "ai_not_configured");
+  },
+};
+const aiProvider: AiProvider =
+  env.integrationsMode === "mock"
+    ? createMockAiProvider()
+    : env.ai.apiKey
+      ? createAnthropicProvider({ apiKey: env.ai.apiKey })
+      : unavailableProvider;
 const startedAt = clock.now();
 
 let stopping = false;
@@ -73,7 +100,15 @@ async function loop() {
   let idleMs = 500;
   while (!stopping) {
     try {
-      const outcome = await runOnce({ db, clock, logger, workerId, clientFor, canvasClientFor });
+      const outcome = await runOnce({
+        db,
+        clock,
+        logger,
+        workerId,
+        clientFor,
+        canvasClientFor,
+        assistance: { provider: aiProvider, ai },
+      });
       if (outcome === "idle") {
         await new Promise((r) => setTimeout(r, idleMs));
         idleMs = Math.min(idleMs * 2, 5_000);
@@ -112,6 +147,9 @@ logger.info("worker.started", {
   workerId,
   integrationsMode: env.integrationsMode,
   syncIntervalSeconds: env.syncIntervalSeconds,
+  ai: ai.available
+    ? { provider: ai.plan.providerId, model: ai.plan.model, simulated: ai.plan.simulated }
+    : { unavailable: ai.reason },
 });
 if (env.integrationsMode === "mock") {
   logger.warn("worker.mock_mode", {
@@ -134,5 +172,15 @@ every(
   60_000,
   () => scheduleDueSyncs({ db, clock, logger, intervalSeconds: env.syncIntervalSeconds }),
   "scheduler",
+);
+// Pending proposals past their decision window and approvals never started in time.
+every(
+  30_000,
+  async () => {
+    const expired = await expireDueProposals(db, clock.now());
+    if (expired) logger.info("proposals.expired", { count: expired });
+    await db.idempotencyKey.deleteMany({ where: { expiresAt: { lt: clock.now() } } });
+  },
+  "proposal_expiry",
 );
 void loop();

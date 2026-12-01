@@ -39,7 +39,8 @@ export function DisconnectButton({ integrationId }: { integrationId: string }) {
           checked={deleteCached}
           onChange={(e) => setDeleteCached(e.target.checked)}
         />
-        Also delete imported tasks and lists from Scholar AI
+        Also delete imported tasks and lists from Scholar AI, including any AI results and requests
+        saved for those tasks
       </label>
       <div className="row">
         <button type="button" className="danger" onClick={disconnect}>

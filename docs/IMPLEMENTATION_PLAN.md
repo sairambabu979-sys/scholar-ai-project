@@ -228,16 +228,97 @@ key exists — so the live gate is open and the shipped mode for a real deployme
 
 ## Phase 4 — M3: approval engine and assistance artifacts
 
-- [ ] Proposal/approval/execution tables; immutable revisions and canonical hashes
-- [ ] State machine (DRAFT → PENDING → APPROVED → EXECUTING → terminal) with conditional updates
-- [ ] Approval + job creation in one transaction (outbox); `Idempotency-Key` handling
-- [ ] Atomic budget reservations; spend ceiling; usage reconciliation
-- [ ] AI adapter (`packages/ai`), schema-constrained output, local validation, one repair max
-- [ ] Assistance-mode selector and academic-use rules (unknown/permitted/limited/prohibited)
-- [ ] Versioned artifacts, safe rendering, Markdown export
+Built on branch `claude/phase-4-approvals` (stacked on Phase 3). Everything below is verified
+in mock mode against a labelled **mock AI provider** (`packages/testing/src/mock-ai.ts`, never
+calls a model) and a **scripted provider** that tests use to return invalid JSON, invented
+citations, false submission claims, refusals, provider errors and timeouts. The Claude adapter
+is tested only against a fake `fetch`. **No real model call has been made**: there is no
+Anthropic API key for this app yet, so the live AI gate is open.
 
-Gate: invalid/expired/cross-user/stale/tampered/replayed approvals cause no generation or side
-effects; prompt-injection fixtures grant no authority.
+- [x] New migration `phase4_approvals`: `assistance_policies`, `source_snapshots`, `proposals`,
+      `proposal_sources`, `approvals`, `executions`, `artifacts`, `ai_usage`, `idempotency_keys`,
+      all owner-bound through composite `(user_id, id)` foreign keys
+- [x] Immutable proposal revisions: the server builds the payload (action, parameters, source
+      snapshot ids + content hashes, policy and constraint, provider/model/prompt version, output
+      bound, cost ceiling, effects) and hashes it canonically; a new request for the same task and
+      action is the next revision of its lineage and invalidates the open one
+- [x] State machine (`packages/domain/src/approvals.ts`) with conditional, row-locked updates;
+      15-minute approval window to start execution; 24-hour decision window; expiry sweep in the
+      worker
+- [x] One decision-and-enqueue route: `Idempotency-Key` required (same key + body replays the
+      stored outcome; different body → 409), `expectedHash` must match, approval + execution
+      (unique per proposal and per execution key) + budget reservation + job in one transaction
+- [x] Atomic budget reservations under a transaction-scoped advisory lock: deployment limit
+      (`AI_DAILY_LIMIT_USD`) and the student's own limit over a rolling 24 hours; unused
+      reservations released, actual usage settled; a lost response is charged at its ceiling
+- [x] Worker execution rechecks ownership, payload integrity, approval expiry and single use,
+      data-use consent, source drift, policy, AI configuration (mock never serves live and
+      vice versa) and the reservation before any call; `model_call_started_at` prevents a second
+      paid call after a crash (`unknown_outcome` instead); cooperative cancellation
+- [x] `packages/ai`: provider interface, Claude adapter (SDK `@anthropic-ai/sdk` 1.8.0, structured
+      JSON output via `output_config.format`, explicit effort, bounded `max_tokens`, timeout, SDK
+      retries off, API origin pinned so an ambient `ANTHROPIC_BASE_URL` cannot redirect the key,
+      no tools, no server-side model fallback), versioned prompts with all untrusted content in a
+      JSON data document, pricing table and cost ceilings
+- [x] Local output validation: strict schema and lengths, expected kind, citations only to
+      provided sources with excerpts that actually appear in them, no claims of submitting,
+      approving or completing anything; at most one repair, checked against what is left of the
+      reservation; otherwise a safe failure and no artifact
+- [x] Academic-use rules: unknown / permitted / limited / prohibited per task, with an optional
+      instructor-policy excerpt; open or upcoming quizzes allow only analogous study help whatever
+      the mode; changing the policy invalidates open proposals
+- [x] Deterministic assignment brief (requirements, rubric, due info with provenance, missing
+      inputs, uncertainty, freshness) built without any model call
+- [x] Versioned artifacts shown as escaped text, student edits as new versions (no AI), review
+      status, Markdown export as an attachment with a sanitized filename
+- [x] AI data-use consent (versioned notice) and a per-student spend limit in Settings; the task
+      page shows exactly what will be sent, the rule applied, the cost ceiling and the effects
+      before the Approve button
+- [ ] **Live AI generation — BLOCKED (owner):** needs an Anthropic API key for this app and a
+      decision on the model (default `claude-opus-5-5`) and spend limit
+
+### M3 completion gate
+
+| Gate                                                   | Status  | Evidence                                                                                      |
+| ------------------------------------------------------ | ------- | --------------------------------------------------------------------------------------------- |
+| Invalid approvals cause no generation or side effects  | [x]     | `approvals.test.ts`: wrong hash, unknown/deferred actions, consent missing → no job, no call  |
+| Expired approvals cause none                           | [x]     | Decision after 24 h → 410; execution after 15 min → `expired`, reservation released, no call  |
+| Cross-user approvals cause none                        | [x]     | Other student gets 404 on view/decide/cancel/policy/create; no rows created (integ. + e2e)    |
+| Stale approvals cause none                             | [x]     | Source or policy change before/after approval → invalidated, no call (A11)                    |
+| Tampered approvals cause none                          | [x]     | Payload altered in the DB after approval → `payload_integrity`, no call                       |
+| Replayed approvals cause none                          | [x]     | Same key replays; 6 concurrent approvals → 1; concurrent workers + re-delivery → 1 model call |
+| Prompt-injection fixtures grant no authority           | [x]     | A14 test: injected note stays in the data document; "approved/completed" output rejected      |
+| A real model produces a validated artifact (live gate) | BLOCKED | No Anthropic API key; only the adapter's request shape is verified, against a fake `fetch`    |
+
+### Acceptance cases added in Phase 4
+
+| ID  | Coverage now                                                                                           |
+| --- | ------------------------------------------------------------------------------------------------------ |
+| A11 | Assignment, task-note or policy change after approval invalidates execution (integration)              |
+| A12 | Double approve, concurrent approvals, concurrent workers, HTTP replay, changed body (integ. + e2e)     |
+| A13 | Rejected, expired (both windows), cancelled before and during execution: no call, audited (integ.)     |
+| A14 | Injection note only inside the untrusted data document; model claims of approval rejected (unit+integ) |
+| A17 | Draft approved → artifact saved, Google task unchanged, Canvas untouched (integration + e2e, partial)  |
+| A21 | Concurrent approvals against a small limit → one reservation; student's own limit enforced (integ.)    |
+| A22 | Invalid JSON repaired once; invented citations, misquotes, false submission claims, refusals rejected  |
+| A25 | Prohibited → analogous explanation only; open quiz overrides "permitted" (unit + integration + e2e)    |
+
+### Phase 4 verification log (2026-12-01, local container, PostgreSQL 16)
+
+| Check                                          | Result                                                                   |
+| ---------------------------------------------- | ------------------------------------------------------------------------ |
+| `npm run lint` / `type-check` / `format:check` | pass                                                                     |
+| `npm test` (unit)                              | 108 passed                                                               |
+| `npm run test:integration`                     | 104 passed, no `pg` overlapping-query warnings                           |
+| `npm run test:e2e` (mock mode)                 | 21 passed in 2 consecutive full runs                                     |
+| `npm run build`                                | pass                                                                     |
+| Real Claude API call                           | **not run** — no API key; the adapter is verified against a fake `fetch` |
+
+Known gaps carried forward: the cost ceiling relies on the pricing table in
+`packages/ai/src/pricing.ts` (copied 2026-11-03; recheck before live use); the daily window is a
+rolling 24 hours, not the student's calendar day; artifacts are shown as plain escaped text
+rather than rendered Markdown; deleting imported tasks on disconnect also deletes their saved
+AI results (the confirmation now says so).
 
 ## Phase 5 — M4: study system
 
@@ -264,3 +345,4 @@ effects; prompt-injection fixtures grant no authority.
 | 2026-11-04 | Plan created; Phase 1 implemented (mock mode).                                                                                |
 | 2026-11-05 | Phase 1 CI green. Phase 2 (M1) implemented and verified against a fake Google; live smoke test blocked on owner setup.        |
 | 2026-11-05 | Phase 2 CI green. Phase 3 (M2) implemented against synthetic + fake Canvas; live Canvas blocked on institution developer key. |
+| 2026-12-01 | Phase 4 (M3) implemented: approval engine, budgets, validated mock-AI artifacts; live AI blocked on an API key.               |

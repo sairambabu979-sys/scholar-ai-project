@@ -16,6 +16,8 @@ import {
 import { retryDelayMs, type Clock } from "@scholar/domain";
 import { isProviderError, ProviderError } from "@scholar/integrations";
 import type { Logger } from "@scholar/security";
+import type { AiProvider } from "@scholar/ai";
+import { ASSISTANCE_JOB, runAssistanceExecution, type AiAvailability } from "@scholar/services";
 import { runGoogleTasksSync, type SyncDeps } from "./handlers/google-tasks-sync.ts";
 import { runCanvasSync, type CanvasSyncDeps } from "./handlers/canvas-sync.ts";
 
@@ -26,6 +28,8 @@ export interface RunnerDeps {
   workerId: string;
   clientFor: SyncDeps["clientFor"];
   canvasClientFor?: CanvasSyncDeps["clientFor"];
+  /** AI provider for approved assistance executions, plus the current AI configuration. */
+  assistance?: { provider: AiProvider; ai: AiAvailability };
   leaseMs?: number;
 }
 
@@ -73,6 +77,30 @@ async function dispatch(
       );
       const { status, ...rest } = summary;
       return { status, result: rest as unknown as Record<string, unknown> };
+    }
+    case ASSISTANCE_JOB: {
+      const p = job.payload as { executionId?: string };
+      if (!p.executionId) throw new Error("assistance job missing executionId");
+      if (!deps.assistance) throw new ProviderError("unavailable", "ai_not_configured");
+      const result = await runAssistanceExecution(
+        {
+          db: deps.db,
+          clock: deps.clock,
+          logger: deps.logger,
+          provider: deps.assistance.provider,
+          ai: deps.assistance.ai,
+        },
+        {
+          userId: job.userId,
+          executionId: p.executionId,
+          isCancelled,
+          finalAttempt: job.attempts >= job.maxAttempts,
+        },
+      );
+      return {
+        status: result.executionStatus === "cancelled" ? "cancelled" : "succeeded",
+        result: result as unknown as Record<string, unknown>,
+      };
     }
     default:
       throw new Error(`unknown job kind ${job.kind}`);

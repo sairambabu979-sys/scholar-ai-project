@@ -18,6 +18,7 @@ import {
   todayInTimeZone,
 } from "@scholar/domain";
 import {
+  aiAvailabilityFromEnv,
   CANVAS_SYNC_JOB,
   canvasOAuthFromEnv,
   disconnectIntegrationWithRevocation,
@@ -25,6 +26,7 @@ import {
   keyringFromEnv,
   startCanvasConnection,
   startGoogleTasksConnection,
+  type AiAvailability,
   type CanvasConnectionDeps,
   type GoogleConnectionDeps,
   type ReturnPath,
@@ -158,6 +160,17 @@ export function canvasConnectionDeps(): CanvasConnectionDeps | null {
     appOrigin: env.appOrigin,
     logger,
   };
+}
+
+/** AI configuration for this deployment (mock provider in mock mode; never a fallback). */
+export function aiAvailability(): AiAvailability {
+  return aiAvailabilityFromEnv(serverEnv());
+}
+
+/** The signed-in user's display timezone (server-side source of truth). */
+export async function userTimeZone(userId: string): Promise<string> {
+  const u = await db().user.findUnique({ where: { id: userId }, select: { timezone: true } });
+  return u?.timezone ?? "UTC";
 }
 
 export type CanvasAvailability = "mock" | "live" | "unavailable";
