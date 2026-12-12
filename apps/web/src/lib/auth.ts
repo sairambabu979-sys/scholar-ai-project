@@ -3,6 +3,7 @@ import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { APIError } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
+import { isAllowedSignInEmail } from "@scholar/config";
 import { serverEnv } from "./server-env";
 import { db } from "./db";
 
@@ -17,7 +18,8 @@ function createAuth() {
     database: prismaAdapter(db(), { provider: "postgresql" }),
     advanced: {
       cookiePrefix: "scholar",
-      useSecureCookies: env.isProduction,
+      // Secure cookies whenever the app is served over https (local builds use loopback http).
+      useSecureCookies: env.appUrl.startsWith("https://"),
       database: { generateId: "uuid" },
     },
     session: {
@@ -48,16 +50,30 @@ function createAuth() {
         timezone: { type: "string", required: false, defaultValue: "UTC", input: false },
       },
     },
+    // Single owner: only the allowed address can create an account or start a session, so
+    // removing an address from AUTH_ALLOWED_EMAILS also stops it signing in again.
     databaseHooks: {
       user: {
         create: {
           before: async (user) => {
-            const allowed = env.authAllowedEmails;
-            const email = String(user.email ?? "").toLowerCase();
-            if (allowed.length > 0 && !allowed.includes(email)) {
+            if (!isAllowedSignInEmail(env.authAllowedEmails, String(user.email ?? ""))) {
               throw new APIError("FORBIDDEN", { message: "This account is not allowed" });
             }
             return { data: user };
+          },
+        },
+      },
+      session: {
+        create: {
+          before: async (session) => {
+            const owner = await db().user.findUnique({
+              where: { id: session.userId },
+              select: { email: true },
+            });
+            if (!owner || !isAllowedSignInEmail(env.authAllowedEmails, owner.email)) {
+              throw new APIError("FORBIDDEN", { message: "This account is not allowed" });
+            }
+            return { data: session };
           },
         },
       },

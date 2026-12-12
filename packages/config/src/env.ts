@@ -144,6 +144,20 @@ export interface ParsedEnv {
   warnings: string[];
 }
 
+/** localhost, 127.0.0.0/8 or ::1 — reachable only from this machine. */
+export function isLoopbackHost(hostname: string): boolean {
+  const h = hostname.replace(/^\[|\]$/g, "").toLowerCase();
+  return h === "localhost" || h === "::1" || /^127(\.\d{1,3}){3}$/.test(h);
+}
+
+function dbHost(url: string): string {
+  try {
+    return new URL(url).hostname;
+  } catch {
+    return "";
+  }
+}
+
 function sameOrigin(a: string, b: string): boolean {
   try {
     return new URL(a).origin === new URL(b).origin;
@@ -206,6 +220,20 @@ export function parseEnv(raw: Record<string, string | undefined>): ParsedEnv {
     .split(",")
     .map((e) => e.trim().toLowerCase())
     .filter(Boolean);
+  if (authAllowedEmails.some((e) => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e))) {
+    issues.push("AUTH_ALLOWED_EMAILS must contain email addresses");
+  }
+  // Plan v2: one student. Real sign-in is limited to the owner's single address.
+  if (r.INTEGRATIONS_MODE === "live" && authAllowedEmails.length !== 1) {
+    issues.push(
+      "INTEGRATIONS_MODE=live requires AUTH_ALLOWED_EMAILS with exactly one email: the owner's",
+    );
+  }
+  if (!isLoopbackHost(appUrl.hostname)) {
+    warnings.push(
+      `APP_URL host ${appUrl.hostname} is not a loopback address; Scholar AI is meant to run on your own machine`,
+    );
+  }
 
   // --- mode and writes -----------------------------------------------------------------
   if (r.EXTERNAL_WRITES_ENABLED) {
@@ -298,12 +326,16 @@ export function parseEnv(raw: Record<string, string | undefined>): ParsedEnv {
     if (r.INTEGRATIONS_MODE !== "live") {
       issues.push("INTEGRATIONS_MODE must be 'live' in production (mock data is never served)");
     }
-    if (appUrl.protocol !== "https:") issues.push("APP_URL must use https in production");
-    if (r.DATABASE_URL.includes(LOCAL_DB_PASSWORD_MARKER)) {
-      issues.push("DATABASE_URL uses the local development credential");
+    // Local production builds (`npm run build && npm start`) may use plain http and the local
+    // database credential, but only on loopback addresses.
+    if (appUrl.protocol !== "https:" && !isLoopbackHost(appUrl.hostname)) {
+      issues.push("APP_URL must use https in production unless it is a loopback address");
     }
-    if (authAllowedEmails.length === 0) {
-      issues.push("AUTH_ALLOWED_EMAILS is required in production");
+    if (
+      r.DATABASE_URL.includes(LOCAL_DB_PASSWORD_MARKER) &&
+      !isLoopbackHost(dbHost(r.DATABASE_URL))
+    ) {
+      issues.push("DATABASE_URL uses the local development credential on a non-loopback host");
     }
     if (!r.TOKEN_ENCRYPTION_KEY_BASE64) {
       issues.push("TOKEN_ENCRYPTION_KEY_BASE64 (or a managed key store) is required in production");
@@ -377,4 +409,13 @@ export function getEnv(): AppEnv {
 /** Test helper: forget the cached configuration. */
 export function resetEnvCache(): void {
   cached = undefined;
+}
+
+/**
+ * Whether an account may sign in. Live mode always has exactly one allowed address (the owner);
+ * an empty list only happens in mock mode, where demo accounts are the only sign-in.
+ */
+export function isAllowedSignInEmail(allowed: readonly string[], email: string): boolean {
+  if (allowed.length === 0) return true;
+  return allowed.includes(email.trim().toLowerCase());
 }

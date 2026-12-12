@@ -70,7 +70,7 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: `npx next dev --port ${PORT}`,
+      command: `npx next dev --hostname 127.0.0.1 --port ${PORT}`,
       cwd: "apps/web",
       url: `${APP_URL}/api/health`,
       env: serverEnv,

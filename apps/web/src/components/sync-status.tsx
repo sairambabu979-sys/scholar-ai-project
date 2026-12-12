@@ -12,7 +12,7 @@ const ERROR_HELP: Record<string, string> = {
   google_tasks_api_disabled:
     "The Google Tasks API is not enabled in your Google Cloud project. Enable it, then sync again.",
   invalid_grant:
-    "Google no longer accepts the stored permission (it may have expired or been revoked). Reconnect.",
+    "Google no longer accepts the stored permission. While your Google OAuth app is in Testing, Google expires it about every 7 days; it also ends if you revoke access. Reconnect Google Tasks.",
   google_insufficient_scope: "The stored permission does not include Tasks read access. Reconnect.",
   no_credentials: "No stored permission was found. Reconnect.",
   google_rate_limited: "Google is rate limiting requests; Scholar AI will retry automatically.",

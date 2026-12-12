@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Scholar AI — approval-first academic assistant (Google Tasks + Canvas context).",
+  "description": "Scholar AI \u2014 approval-first academic assistant (Google Tasks + Canvas context).",
   "engines": {
     "node": ">=22.12.0 <23 || >=24.0.0"
   },
@@ -16,6 +16,7 @@
     "start": "npm run start -w @scholar/web",
     "worker:dev": "npm run dev -w @scholar/worker",
     "worker:start": "npm run start -w @scholar/worker",
+    "doctor": "tsx apps/worker/src/doctor.ts",
     "db:generate": "npm run generate -w @scholar/db",
     "db:migrate": "npm run migrate:dev -w @scholar/db",
     "db:migrate:deploy": "npm run migrate:deploy -w @scholar/db",
