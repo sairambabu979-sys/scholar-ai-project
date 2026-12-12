@@ -6,3 +6,4 @@ export * from "./clock.ts";
 export * from "./matching.ts";
 export * from "./deadlines.ts";
 export * from "./approvals.ts";
+export * from "./course-material.ts";

@@ -242,9 +242,10 @@ Playwright — as built.
 
 ## 7. Data model changes
 
-- `integrations`: Canvas rows use mode `token` (no token envelope, no OAuth state).
-- `course_modes`: course → `off | outline_only | drafts_on`, default `outline_only`; plus a
-  "No course" mode in `preferences`. Replaces `assistance_policies`.
+- `integrations`: Canvas rows record `auth: personal_token` (no token envelope, no OAuth state).
+- `course_ai_modes`: course → `off | outline_only | drafts_on`, default `outline_only`; plus a
+  "No course" mode in `preferences`. Replaces `assistance_policies` (a course whose linked task
+  was marked "prohibited" becomes `off`; nothing is raised to `drafts_on`).
 - `course_pages`: course, Canvas page id/url, title, restricted text, provider update time,
   version hash; unique per integration and page.
 - `calendar_items`: Canvas calendar events used to find test dates; unique per integration and
@@ -267,7 +268,7 @@ Existing `/api/v1` routes stay. Added or changed:
 | ------ | ------------------------------ | ---------------------------------------------------------------- |
 | GET    | `/courses`                     | Adds each course's mode                                          |
 | PUT    | `/courses/:id/mode`            | Set `off`, `outline_only` or `drafts_on`; invalidates open requests |
-| PUT    | `/me/preferences`              | Adds weekly study availability and the "No course" mode          |
+| PATCH  | `/me/preferences`              | Adds weekly study availability and the "No course" mode          |
 | GET    | `/tests/candidates`            | Suggested upcoming tests with their source; no AI call           |
 | POST   | `/tests`                       | Confirm a test (course, date or unknown, topics)                 |
 | POST   | `/proposals`                   | Actions per §7; `study.generate` takes a test and chosen material |
@@ -284,8 +285,9 @@ Versioned schemas, validated locally after structured output:
 AssistanceArtifact: kind (outline | sources | review | draft), title, contentMarkdown,
   sourceRefs[], assumptions[], limitations[], studentReviewChecklist[]
 
-SourceList: items[{ sourceRef, why, whatToLookFor }], gaps[]
-  (only imported or pasted material; gaps names what is missing, never invents a source)
+SourceList: delivered as an AssistanceArtifact of kind `sources`: each item names a provided
+  source, why it is relevant and what to look for (cited in sourceRefs); gaps go in
+  limitations. Only imported or pasted material; never invents a source.
 
 StudyPack: topics[], explanations[{ topic, contentMarkdown, sourceRefs[] }],
   flashcards[{ front, back, sourceRef? }],

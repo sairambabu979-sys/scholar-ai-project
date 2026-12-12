@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   ASSISTANCE_ACTIONS,
+  COURSE_MODES,
+  DEFAULT_COURSE_MODE,
   actionFromDb,
   actionToDb,
   canTransition,
@@ -8,6 +10,7 @@ import {
   isAssistanceAction,
   isRestrictedAssessment,
   isTerminalStatus,
+  type CourseModeValue,
   type ProposalStatusValue,
 } from "@scholar/domain";
 
@@ -44,21 +47,31 @@ describe("proposal state machine", () => {
       expect(isTerminalStatus(t)).toBe(true);
   });
 
-  it("allowlists exactly the M3 actions", () => {
+  it("allowlists exactly the plan v2 assignment-help actions", () => {
     expect(ASSISTANCE_ACTIONS).toEqual([
-      "assignment.explain",
       "assignment.outline",
-      "assignment.draft",
+      "assignment.sources",
       "assignment.review",
+      "assignment.draft",
     ]);
-    for (const a of ["task.complete", "study.generate", "canvas.submit", "", null, 3])
+    for (const a of [
+      "assignment.explain",
+      "task.complete",
+      "study.generate",
+      "canvas.submit",
+      "",
+      null,
+      3,
+    ])
       expect(isAssistanceAction(a)).toBe(false);
     for (const a of ASSISTANCE_ACTIONS) expect(actionFromDb(actionToDb(a))).toBe(a);
+    // Earlier records stay readable.
+    expect(actionFromDb("assignment_explain")).toBe("assignment.explain");
   });
 });
 
-describe("assistance policy", () => {
-  const evalFor = (mode: "unknown" | "permitted" | "limited" | "prohibited", restricted = false) =>
+describe("course modes", () => {
+  const evalFor = (mode: CourseModeValue, restricted = false) =>
     Object.fromEntries(
       ASSISTANCE_ACTIONS.map((action) => {
         const d = evaluateAssistance({ action, mode, restrictedAssessment: restricted });
@@ -66,40 +79,48 @@ describe("assistance policy", () => {
       }),
     );
 
+  it("defaults to outline only", () => {
+    expect(DEFAULT_COURSE_MODE).toBe("outline_only");
+  });
+
   it("maps every mode to explicit allowances", () => {
-    expect(evalFor("permitted")).toEqual({
-      "assignment.explain": "full",
-      "assignment.outline": "full",
-      "assignment.draft": "full",
-      "assignment.review": "full",
-    });
-    expect(evalFor("limited")).toEqual({
-      "assignment.explain": "full",
-      "assignment.outline": "full",
-      "assignment.draft": "blocked:policy_limited",
-      "assignment.review": "no_final_answers",
-    });
-    expect(evalFor("unknown")).toEqual({
-      "assignment.explain": "no_final_answers",
+    expect(evalFor("outline_only")).toEqual({
       "assignment.outline": "no_final_answers",
-      "assignment.draft": "blocked:policy_unknown",
+      "assignment.sources": "no_final_answers",
       "assignment.review": "no_final_answers",
+      "assignment.draft": "blocked:course_mode_outline_only",
     });
-    expect(evalFor("prohibited")).toEqual({
-      "assignment.explain": "analogous_only",
-      "assignment.outline": "blocked:policy_prohibited",
-      "assignment.draft": "blocked:policy_prohibited",
-      "assignment.review": "blocked:policy_prohibited",
+    expect(evalFor("drafts_on")).toEqual({
+      "assignment.outline": "full",
+      "assignment.sources": "full",
+      "assignment.review": "full",
+      "assignment.draft": "full",
+    });
+    expect(evalFor("off")).toEqual({
+      "assignment.outline": "blocked:course_mode_off",
+      "assignment.sources": "blocked:course_mode_off",
+      "assignment.review": "blocked:course_mode_off",
+      "assignment.draft": "blocked:course_mode_off",
     });
   });
 
-  it("a restricted assessment overrides even 'permitted'", () => {
-    expect(evalFor("permitted", true)).toEqual({
-      "assignment.explain": "analogous_only",
-      "assignment.outline": "blocked:restricted_assessment",
-      "assignment.draft": "blocked:restricted_assessment",
-      "assignment.review": "blocked:restricted_assessment",
+  it("offers an allowed alternative when a draft is blocked", () => {
+    const d = evaluateAssistance({
+      action: "assignment.draft",
+      mode: "outline_only",
+      restrictedAssessment: false,
     });
+    expect(d).toMatchObject({ allowed: false, alternative: "assignment.outline" });
+  });
+
+  it("an open quiz overrides every mode, even drafts on: a source list only (S17)", () => {
+    for (const mode of COURSE_MODES)
+      expect(evalFor(mode, true)).toEqual({
+        "assignment.outline": "blocked:restricted_assessment",
+        "assignment.sources": "no_final_answers",
+        "assignment.review": "blocked:restricted_assessment",
+        "assignment.draft": "blocked:restricted_assessment",
+      });
   });
 
   it("treats open and upcoming quizzes as restricted, closed ones as past", () => {

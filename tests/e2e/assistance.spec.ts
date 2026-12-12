@@ -1,15 +1,27 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { ALICE_STATE, BOB_STATE, sameOriginHeaders } from "./helpers.ts";
 
 /**
- * Approval-first AI assistance in mock mode (milestone M3). Runs after the Canvas journey, as
- * the student whose lab task is linked to its Canvas assignment. The mock AI provider is
- * labelled and never calls a model.
+ * Approval-first AI assistance in mock mode (milestone M3, plan v2 Phase 7 course modes). Runs
+ * after the Canvas journey, as the owner whose lab task is linked to its Canvas assignment. The
+ * mock AI provider is labelled and never calls a model.
  */
 test.describe.configure({ mode: "serial" });
 test.use({ storageState: ALICE_STATE });
 
 const LAB = "BIO 110 — Lab report: enzyme kinetics";
+
+/**
+ * Choose a mode and save it. A choice made before React hydrates the form is reset by
+ * hydration (and "Save" then stays disabled), so retry the choice until "Save" is enabled.
+ */
+async function chooseMode(select: Locator, value: string, save: Locator) {
+  await expect(async () => {
+    await select.selectOption(value);
+    await expect(save).toBeEnabled({ timeout: 1_000 });
+  }).toPass({ timeout: 15_000 });
+  await save.click();
+}
 
 async function openTask(page: Page, title: string) {
   await page.goto("/dashboard");
@@ -35,9 +47,11 @@ test("approve an outline, then review and download the labelled mock result (A17
   const proposal = panel.getByTestId("proposal").first();
   await expect(proposal.getByTestId("proposal-status")).toHaveText("Waiting for your decision");
   const review = proposal.getByTestId("approval-review");
+  await expect(review.getByTestId("approval-mode")).toContainText("Outline only · BIO 110");
   await expect(review.getByTestId("approval-constraint")).toContainText("no submittable answers");
   await expect(review.getByTestId("approval-cost")).toContainText("(simulated)");
   await expect(review.getByTestId("approval-sources")).toContainText("Canvas assignment");
+  await expect(review.getByTestId("approval-sources")).toContainText("Unit 3: Enzymes");
   await expect(review).toContainText("Does not change Google Tasks or Canvas");
 
   await review.getByRole("button", { name: "Approve this request" }).click();
@@ -66,18 +80,58 @@ test("approve an outline, then review and download the labelled mock result (A17
   expect(lab.status).toBe("needs_action");
 });
 
-test("a prohibited policy blocks drafts and offers study help instead (A25)", async ({ page }) => {
+test("course modes: outline only blocks drafts, drafts on allows them, off cancels (S10)", async ({
+  page,
+}) => {
   await openTask(page, LAB);
   const panel = page.getByTestId("assistance-panel");
-  await panel
-    .getByLabel("What does the course allow for this assignment?")
-    .selectOption("prohibited");
-  await panel.getByRole("button", { name: "Save assistance policy" }).click();
-  await expect(panel.getByTestId("policy-form").getByRole("status")).toContainText("Saved");
-  await panel.getByLabel("Write a draft for my review").check();
+  await expect(panel.getByTestId("current-mode")).toHaveText("Current: Outline only");
+  await expect(panel.getByTestId("course-material")).toContainText("Unit 3: Enzymes");
+
+  // Outline only (the default): the draft option is disabled and explained...
+  await expect(panel.getByLabel("Write a full draft for my review")).toBeDisabled();
+  await expect(panel.getByTestId("action-blocked-assignment.draft")).toContainText("outline only");
+  // ...and the server refuses it too, offering an outline instead.
+  const headers = sameOriginHeaders(page);
+  const tasks = await (await page.request.get("/api/v1/tasks?limit=100")).json();
+  const taskId: string = tasks.data.items.find((t: { title: string }) => t.title === LAB).id;
+  const refused = await page.request.post("/api/v1/proposals", {
+    headers,
+    data: { action: "assignment.draft", taskId },
+  });
+  expect(refused.status()).toBe(422);
+  expect((await refused.json()).error).toMatchObject({
+    code: "policy_blocked",
+    details: { reason: "course_mode_outline_only", alternative: "assignment.outline" },
+  });
+
+  // Drafts on: the owner's statement that the course allows drafts.
+  const modeSelect = panel.getByLabel(/AI mode for BIO 110/);
+  const saveMode = panel.getByRole("button", { name: "Save mode" });
+  await chooseMode(modeSelect, "drafts_on", saveMode);
+  await expect(panel.getByTestId("current-mode")).toHaveText("Current: Drafts on");
+  await panel.getByLabel("Write a full draft for my review").check();
   await panel.getByRole("button", { name: "Prepare request" }).click();
-  await expect(panel.getByTestId("request-status")).toContainText("prohibited");
-  await expect(panel.getByTestId("request-status")).toContainText("Try: Explain the concepts");
+  const proposal = panel.getByTestId("proposal").first();
+  await expect(proposal.getByTestId("approval-mode")).toContainText("Drafts on");
+  await expect(proposal.getByTestId("approval-constraint")).toContainText("full help");
+
+  // Off, from Settings: the open request is no longer valid and nothing can be requested.
+  await page.goto("/settings");
+  const bio = page.getByTestId("course-modes").locator("form", { hasText: "BIO 110" });
+  await chooseMode(bio.getByRole("combobox"), "off", bio.getByRole("button", { name: "Save" }));
+  await expect(bio.getByRole("status")).toContainText("1 open request(s) are no longer valid");
+
+  await openTask(page, LAB);
+  await expect(panel.getByTestId("current-mode")).toHaveText("Current: Off");
+  await expect(panel.getByTestId("no-actions")).toBeVisible();
+  const cancelled = panel.getByTestId("proposal").first();
+  await expect(cancelled.getByTestId("proposal-status")).toHaveText("No longer valid");
+  await expect(cancelled).toContainText("the course's AI mode changed");
+
+  // Back to the default for the tests that follow.
+  await chooseMode(modeSelect, "outline_only", saveMode);
+  await expect(panel.getByTestId("current-mode")).toHaveText("Current: Outline only");
 });
 
 test("decisions need an Idempotency-Key, a matching hash, and the owner (A12, A01)", async ({
@@ -90,11 +144,16 @@ test("decisions need an Idempotency-Key, a matching hash, and the owner (A12, A0
   const taskId: string = tasks.data.items.find((t: { title: string }) => t.title === LAB).id;
   const created = await page.request.post("/api/v1/proposals", {
     headers,
-    data: { action: "assignment.explain", taskId },
+    data: { action: "assignment.sources", taskId },
   });
   expect(created.status()).toBe(201);
   const proposal = (await created.json()).data;
-  expect(proposal.policy.constraint).toBe("analogous_only");
+  expect(proposal.policy).toMatchObject({ mode: "outline_only", constraint: "no_final_answers" });
+  const retired = await page.request.post("/api/v1/proposals", {
+    headers,
+    data: { action: "assignment.explain", taskId },
+  });
+  expect(retired.status()).toBe(422);
 
   const url = `/api/v1/proposals/${proposal.id}/decision`;
   const noKey = await page.request.post(url, {

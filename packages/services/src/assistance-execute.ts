@@ -4,7 +4,7 @@
  *
  * Phase A (one transaction, proposal row locked) rechecks everything the approval bound —
  * ownership, payload integrity, approval expiry and single use, data-use consent, source and
- * policy drift, AI configuration and the budget reservation — then claims the approval
+ * course-mode drift, AI configuration and the budget reservation — then claims the approval
  * (approved → executing). Any failed check ends the proposal without a model call.
  *
  * Phase B sends exactly the approved snapshots (never re-read live records) to the provider,
@@ -573,6 +573,7 @@ async function saveArtifact(
           limitations: a.artifact.limitations,
           studentReviewChecklist: a.artifact.studentReviewChecklist,
           constraint: a.payload.policy.constraint,
+          courseMode: a.payload.policy.mode,
           simulated: a.payload.ai.simulated,
           repaired: a.repaired,
           proposalId: a.proposalId,

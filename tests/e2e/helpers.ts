@@ -11,13 +11,21 @@ export const BOB_STATE = path.join(AUTH_DIR, "bob.json");
 /**
  * Sign in through the real UI. Better Auth rate-limits sign-in attempts; when that limit is
  * hit the form says so and we wait for the window to pass rather than weakening the limit.
+ *
+ * The form is interacted with only after React has hydrated (the submit button is enabled):
+ * hydration resets a controlled select changed before it, which once signed "Bob" in as the
+ * first demo account. The signed-in identity is then checked, never assumed.
  */
 export async function signIn(page: Page, email: string) {
   for (let attempt = 0; attempt < 4; attempt++) {
     await page.goto("/sign-in");
-    await page.getByLabel("Demo account").selectOption(email);
+    const submit = page.getByRole("button", { name: "Sign in as demo student" });
+    await expect(submit).toBeEnabled();
+    const account = page.getByLabel("Demo account");
+    await account.selectOption(email);
+    await expect(account).toHaveValue(email);
     await page.getByLabel("Demo password").fill(DEMO_PASSWORD);
-    await page.getByRole("button", { name: "Sign in as demo student" }).click();
+    await submit.click();
     const outcome = await Promise.race([
       page.waitForURL(/\/(dashboard|onboarding)$/).then(() => "ok" as const),
       page
@@ -25,7 +33,12 @@ export async function signIn(page: Page, email: string) {
         .waitFor()
         .then(() => "limited" as const),
     ]);
-    if (outcome === "ok") return;
+    if (outcome === "ok") {
+      const me = await (await page.request.get("/api/v1/me")).json();
+      if (me.data?.email !== email)
+        throw new Error(`signed in as ${String(me.data?.email)}, expected ${email}`);
+      return;
+    }
     await page.waitForTimeout(11_000);
   }
   throw new Error("sign-in kept being rate limited");

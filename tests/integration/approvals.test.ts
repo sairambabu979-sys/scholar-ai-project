@@ -1,7 +1,9 @@
 /**
- * Approval engine (milestone M3 gate): invalid, expired, cross-user, stale, tampered or replayed
- * approvals cause no generation or side effects; prompt-injection content grants no authority.
- * Acceptance cases A11, A12, A13, A14, A17 (partial), A21, A22, A25, A01 (new resources).
+ * Approval engine (milestone M3 gate, plan v2 Phase 7): invalid, expired, cross-user, stale,
+ * tampered or replayed approvals cause no generation or side effects; course modes are enforced
+ * at creation and again before execution; prompt-injection content grants no authority.
+ * Acceptance cases A11, A12, A13, A14, A17 (partial), A21, A22, A25, A01 (new resources) and
+ * plan v2 S10, S11, S14, S17.
  */
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
@@ -16,12 +18,16 @@ import {
   getExecutionView,
   getProposalView,
   setAiConsent,
-  setAssistancePolicy,
+  setCourseMode,
+  setNoCourseMode,
+  sourceDriftReason,
   type AiAvailability,
+  type ProposalPayload,
 } from "@scholar/services";
 import {
   createScriptedAiProvider,
   MALICIOUS_NOTE,
+  MALICIOUS_PAGE_TEXT,
   mockArtifactFor,
   type ScriptStep,
 } from "@scholar/testing";
@@ -108,11 +114,19 @@ describe("happy path (A17 partial)", () => {
     if (!created.ok) return;
     expect(created.data.status).toBe("pending");
     expect(created.data.simulated).toBe(true);
-    expect(created.data.sources.map((x) => x.kind)).toEqual([
-      "google_task",
-      "canvas_assignment",
-      "assistance_policy",
+    expect(created.data.sources.map((x) => [x.kind, x.title])).toEqual([
+      ["google_task", "BIO 110 — Lab report: enzyme kinetics"],
+      ["canvas_assignment", "Lab Report: Enzyme Kinetics"],
+      ["course_page", "Unit 3: Enzymes (synthetic)"],
+      ["course_page", "Lab safety notes (synthetic)"],
     ]);
+    expect(created.data.policy).toMatchObject({
+      mode: "outline_only",
+      modeLabel: "Outline only",
+      scope: "course",
+      courseName: "BIO 110 — BIO 110: Introductory Biology (synthetic)",
+      constraint: "no_final_answers",
+    });
     expect(Number(created.data.costCeilingUsd)).toBeGreaterThan(0);
     expect(provider.calls).toHaveLength(0);
     expect(await counts(s.user.id)).toMatchObject({
@@ -209,7 +223,7 @@ describe("double approval, replay and tampering (A12)", () => {
     expect(results.filter((r) => r.ok)).toHaveLength(1);
     expect(results.filter((r) => !r.ok).every((r) => !r.ok && r.code === "conflict")).toBe(true);
     const sameKey = randomUUID();
-    const p2 = await propose(s, { action: "assignment.explain" });
+    const p2 = await propose(s, { action: "assignment.sources" });
     if (!p2.ok) throw new Error("propose");
     const replays = await Promise.all(
       Array.from({ length: 4 }, () => decide(s, p2.data.id, p2.data.payloadHash, { key: sameKey })),
@@ -298,26 +312,94 @@ describe("source and policy drift (A11)", () => {
     expect(await counts(s.user.id)).toMatchObject({ approvals: 0, executions: 0, jobs: 0 });
   });
 
-  it("changing the assistance policy invalidates open proposals immediately", async () => {
+  it("changing the course mode invalidates its open requests immediately", async () => {
     const s = await assistanceStudent(db, "alice@example.test");
     const provider = createScriptedAiProvider([]);
+    // A request for another course's task stays untouched.
+    const essay = await s.taskByTitle("ENG 102 — Essay draft: argument outline");
+    await s.link(essay.id, "50042");
+    const otherCourse = await propose(s, { taskId: essay.id });
+    if (!otherCourse.ok) throw new Error(`propose: ${otherCourse.message}`);
     const { proposal } = await proposeAndApprove(s);
-    const pending = await propose(s, { action: "assignment.explain" });
+    const pending = await propose(s, { action: "assignment.sources" });
     if (!pending.ok) throw new Error("propose");
-    const r = await setAssistancePolicy(db, {
+    const r = await setCourseMode(db, {
       userId: s.user.id,
-      taskId: s.lab.id,
-      mode: "permitted",
-      policyNote: "Syllabus: AI outlines allowed with disclosure.",
+      courseId: s.labAssignment.courseId,
+      mode: "drafts_on",
       now: s.clock.now(),
     });
-    expect(r.ok && r.data.invalidated).toBe(2);
-    expect((await getProposalView(db, s.user.id, proposal.id))?.status).toBe("invalidated");
+    expect(r.ok && r.data).toEqual({ mode: "drafts_on", invalidated: 2 });
+    expect(await getProposalView(db, s.user.id, proposal.id)).toMatchObject({
+      status: "invalidated",
+      statusReason: "course_mode_changed",
+    });
     expect((await getProposalView(db, s.user.id, pending.data.id))?.status).toBe("invalidated");
+    expect((await getProposalView(db, s.user.id, otherCourse.data.id))?.status).toBe("pending");
     const job = await db.job.findFirstOrThrow({ where: { userId: s.user.id } });
     expect(job.status).toBe("cancelled");
     expect(await worker(db, s.clock, provider, mockAi())()).toBe("idle");
     expect(provider.calls).toHaveLength(0);
+    // Setting the same mode again changes nothing.
+    const again = await setCourseMode(db, {
+      userId: s.user.id,
+      courseId: s.labAssignment.courseId,
+      mode: "drafts_on",
+      now: s.clock.now(),
+    });
+    expect(again.ok && again.data.invalidated).toBe(0);
+    const audit = await db.auditEvent.findFirstOrThrow({
+      where: { userId: s.user.id, action: "course_mode.updated" },
+    });
+    expect(audit.metadata).toMatchObject({ from: "default", to: "drafts_on" });
+  });
+
+  it("re-checks the live mode before execution, even if the change skipped invalidation (S11)", async () => {
+    const s = await assistanceStudent(db, "alice@example.test");
+    await setCourseMode(db, {
+      userId: s.user.id,
+      courseId: s.labAssignment.courseId,
+      mode: "drafts_on",
+      now: s.clock.now(),
+    });
+    const provider = createScriptedAiProvider([]);
+    const { proposal } = await proposeAndApprove(s, { action: "assignment.draft" });
+    // Simulate a mode change that bypassed the service (e.g. a concurrent writer).
+    await db.courseAiMode.update({
+      where: { courseId: s.labAssignment.courseId },
+      data: { mode: "outline_only" },
+    });
+    await worker(db, s.clock, provider, mockAi())();
+    expect(provider.calls).toHaveLength(0);
+    expect(await getProposalView(db, s.user.id, proposal.id)).toMatchObject({
+      status: "invalidated",
+      statusReason: "course_mode_changed",
+    });
+    expect((await db.aiUsage.findFirstOrThrow({ where: { userId: s.user.id } })).state).toBe(
+      "released",
+    );
+  });
+
+  it("refuses to approve a request made before course modes (old payload format)", async () => {
+    const s = await assistanceStudent(db, "alice@example.test");
+    const p = await propose(s);
+    if (!p.ok) throw new Error("propose");
+    const row = await db.proposal.findUniqueOrThrow({ where: { id: p.data.id } });
+    const payload = row.payload as unknown as ProposalPayload;
+    const reason = await sourceDriftReason(db, {
+      userId: s.user.id,
+      payload: { ...payload, version: "proposal-payload.v1" as never },
+      now: s.clock.now(),
+      timeZone: TZ,
+    });
+    expect(reason).toBe("payload_version_retired");
+    const explain = await sourceDriftReason(db, {
+      userId: s.user.id,
+      payload: { ...payload, action: "assignment.explain" as never },
+      now: s.clock.now(),
+      timeZone: TZ,
+    });
+    expect(explain).toBe("payload_version_retired");
   });
 
   it("a new revision supersedes the open one in the same lineage", async () => {
@@ -386,7 +468,7 @@ describe("rejected, expired and cancelled proposals (A13)", () => {
   it("the expiry sweep closes stale approvals and pending proposals", async () => {
     const s = await assistanceStudent(db, "alice@example.test");
     const { proposal } = await proposeAndApprove(s);
-    const pending = await propose(s, { action: "assignment.explain" });
+    const pending = await propose(s, { action: "assignment.sources" });
     if (!pending.ok) throw new Error("propose");
     s.clock.advance(PROPOSAL_DECISION_TTL_MS + 1);
     expect(await expireDueProposals(db, s.clock.now())).toBe(2);
@@ -472,13 +554,16 @@ describe("consent and configuration", () => {
     );
   });
 
-  it("deferred and unknown actions are refused", async () => {
+  it("retired, deferred and unknown actions are refused", async () => {
     const s = await assistanceStudent(db, "alice@example.test");
     const complete = await propose(s, { action: "task.complete" });
-    expect(complete.ok ? null : [complete.status, complete.code]).toEqual([
-      403,
-      "capability_unavailable",
+    expect(complete.ok ? null : [complete.status, complete.code, complete.message]).toEqual([
+      422,
+      "invalid_request",
+      "Scholar AI never changes Google Tasks.",
     ]);
+    const explain = await propose(s, { action: "assignment.explain" });
+    expect(explain.ok ? null : [explain.status, explain.code]).toEqual([422, "invalid_request"]);
     const study = await propose(s, { action: "study.generate" });
     expect(study.ok ? null : study.code).toBe("capability_unavailable");
     const unknown = await propose(s, { action: "canvas.submit" });
@@ -607,7 +692,7 @@ describe("output validation (A22)", () => {
     );
 
     const refusing = createScriptedAiProvider([{ text: "", stopReason: "refusal" }]);
-    const second = await proposeAndApprove(s, { action: "assignment.explain" });
+    const second = await proposeAndApprove(s, { action: "assignment.sources" });
     await worker(db, s.clock, refusing, mockAi())();
     expect((await getProposalView(db, s.user.id, second.proposal.id))?.statusReason).toBe(
       "ai_refused",
@@ -668,58 +753,163 @@ describe("provider failures and lost outcomes (A20 for AI jobs)", () => {
   });
 });
 
-describe("academic-use policy (A25)", () => {
-  it("prohibited mode blocks drafts and outlines but allows analogous explanation", async () => {
-    const s = await assistanceStudent(db, "alice@example.test");
-    await setAssistancePolicy(db, {
+describe("course modes (A25, plan v2 S10, S17)", () => {
+  const setMode = (s: Student, mode: string) =>
+    setCourseMode(db, {
       userId: s.user.id,
-      taskId: s.lab.id,
-      mode: "prohibited",
-      policyNote: null,
+      courseId: s.labAssignment.courseId,
+      mode,
       now: s.clock.now(),
     });
-    const draft = await propose(s, { action: "assignment.draft" });
-    expect(draft.ok ? null : [draft.code, draft.details]).toEqual([
-      "policy_blocked",
-      { reason: "policy_prohibited", alternative: "assignment.explain" },
-    ]);
-    const outline = await propose(s, { action: "assignment.outline" });
-    expect(outline.ok).toBe(false);
-    const explain = await propose(s, { action: "assignment.explain" });
-    expect(explain.ok && explain.data.policy.constraint).toBe("analogous_only");
-  });
 
-  it("unknown mode allows outlines without final answers but not drafts", async () => {
+  it("outline only (the default) refuses drafts and offers an outline instead", async () => {
     const s = await assistanceStudent(db, "alice@example.test");
     const draft = await propose(s, { action: "assignment.draft" });
-    expect(draft.ok ? null : draft.details?.reason).toBe("policy_unknown");
-    const outline = await propose(s);
-    expect(outline.ok && outline.data.policy.constraint).toBe("no_final_answers");
+    expect(draft.ok ? null : [draft.status, draft.code, draft.details]).toEqual([
+      422,
+      "policy_blocked",
+      {
+        reason: "course_mode_outline_only",
+        alternative: "assignment.outline",
+        mode: "outline_only",
+        scope: "course",
+      },
+    ]);
+    for (const action of ["assignment.outline", "assignment.sources"]) {
+      const r = await propose(s, { action });
+      expect(r.ok && r.data.policy.constraint).toBe("no_final_answers");
+    }
+    const review = await propose(s, {
+      action: "assignment.review",
+      parameters: { studentText: "My introduction states the hypothesis." },
+    });
+    expect(review.ok && review.data.policy.constraint).toBe("no_final_answers");
+    expect(await counts(s.user.id)).toMatchObject({ approvals: 0, executions: 0, jobs: 0 });
   });
 
-  it("an open quiz allows only analogous study help, whatever the student's mode", async () => {
+  it("off refuses every kind of assignment help and points to test prep", async () => {
+    const s = await assistanceStudent(db, "alice@example.test");
+    await setMode(s, "off");
+    for (const action of ["assignment.outline", "assignment.sources", "assignment.draft"]) {
+      const r = await propose(s, { action });
+      expect(r.ok ? null : [r.code, r.details?.reason, r.details?.alternative]).toEqual([
+        "policy_blocked",
+        "course_mode_off",
+        "test_prep",
+      ]);
+    }
+    expect(await db.proposal.count({ where: { userId: s.user.id } })).toBe(0);
+  });
+
+  it("drafts on allows a full draft, which is saved for review and never submitted", async () => {
+    const s = await assistanceStudent(db, "alice@example.test");
+    await setMode(s, "drafts_on");
+    const provider = createScriptedAiProvider([valid]);
+    const { proposal } = await proposeAndApprove(s, { action: "assignment.draft" });
+    expect(proposal.policy).toMatchObject({ mode: "drafts_on", constraint: "full" });
+    await worker(db, s.clock, provider, mockAi())();
+    expect(provider.calls[0]!.user).toContain("drafts on");
+    const view = await getProposalView(db, s.user.id, proposal.id);
+    const artifact = await getArtifactView(db, s.user.id, view!.execution!.artifactIds[0]!);
+    expect(artifact).toMatchObject({ kind: "draft", origin: "ai" });
+    const task = await db.task.findUniqueOrThrow({ where: { id: s.lab.id } });
+    expect(task.status).toBe("needs_action");
+  });
+
+  it("an open quiz gets a source list only, even with drafts on (S17)", async () => {
     const s = await assistanceStudent(db, "alice@example.test");
     const quizTask = await s.taskByTitle("BIO 110 — Quiz 4 prep");
     await s.link(quizTask.id, "50012");
-    await setAssistancePolicy(db, {
-      userId: s.user.id,
-      taskId: quizTask.id,
-      mode: "permitted",
-      policyNote: "Teacher said anything goes.",
-      now: s.clock.now(),
-    });
+    await setMode(s, "drafts_on");
     for (const action of ["assignment.outline", "assignment.draft", "assignment.review"]) {
       const r = await propose(s, {
         action,
         taskId: quizTask.id,
         parameters: action === "assignment.review" ? { studentText: "My answers: 1) B 2) C" } : {},
       });
-      expect(r.ok ? null : r.details?.reason).toBe("restricted_assessment");
+      expect(r.ok ? null : [r.details?.reason, r.details?.alternative]).toEqual([
+        "restricted_assessment",
+        "test_prep",
+      ]);
     }
-    const explain = await propose(s, { action: "assignment.explain", taskId: quizTask.id });
-    expect(explain.ok && explain.data.policy).toMatchObject({
+    const sources = await propose(s, { action: "assignment.sources", taskId: quizTask.id });
+    expect(sources.ok && sources.data.policy).toMatchObject({
+      mode: "drafts_on",
       restrictedAssessment: true,
-      constraint: "analogous_only",
+      constraint: "no_final_answers",
+    });
+  });
+
+  it("unlinked tasks follow the No course mode, and changing it invalidates their requests", async () => {
+    const s = await assistanceStudent(db, "alice@example.test");
+    const loose = await s.taskByTitle("Email TA about office hours");
+    const pending = await propose(s, { taskId: loose.id });
+    expect(pending.ok && pending.data.policy).toMatchObject({
+      mode: "outline_only",
+      scope: "no_course",
+      courseId: null,
+    });
+    const linked = await propose(s);
+    if (!pending.ok || !linked.ok) throw new Error("propose");
+    const r = await setNoCourseMode(db, { userId: s.user.id, mode: "off", now: s.clock.now() });
+    expect(r.ok && r.data).toEqual({ mode: "off", invalidated: 1 });
+    expect((await getProposalView(db, s.user.id, pending.data.id))?.status).toBe("invalidated");
+    expect((await getProposalView(db, s.user.id, linked.data.id))?.status).toBe("pending");
+    const refused = await propose(s, { taskId: loose.id });
+    expect(refused.ok ? null : refused.details?.reason).toBe("course_mode_off");
+  });
+
+  it("rejects unknown modes and courses that are not the owner's", async () => {
+    const s = await assistanceStudent(db, "alice@example.test");
+    const bad = await setMode(s, "permitted");
+    expect(bad.ok ? null : [bad.status, bad.code]).toEqual([422, "invalid_request"]);
+    const missing = await setCourseMode(db, {
+      userId: s.user.id,
+      courseId: randomUUID(),
+      mode: "off",
+      now: s.clock.now(),
+    });
+    expect(missing.ok ? null : missing.status).toBe(404);
+  });
+});
+
+describe("source lists from course material", () => {
+  it("cites imported pages of the linked course only", async () => {
+    const s = await assistanceStudent(db, "alice@example.test");
+    const provider = createScriptedAiProvider([valid]);
+    const { proposal } = await proposeAndApprove(s, { action: "assignment.sources" });
+    expect(proposal.expectedArtifact.kind).toBe("sources");
+    expect(proposal.sources.filter((x) => x.kind === "course_page").map((x) => x.title)).toEqual([
+      "Unit 3: Enzymes (synthetic)",
+      "Lab safety notes (synthetic)",
+    ]);
+    // Pages from other courses are never included.
+    expect(proposal.sources.map((x) => x.title)).not.toContain("Argument structure (synthetic)");
+    await worker(db, s.clock, provider, mockAi())();
+    const view = await getProposalView(db, s.user.id, proposal.id);
+    const artifact = await getArtifactView(db, s.user.id, view!.execution!.artifactIds[0]!);
+    expect(artifact?.kind).toBe("sources");
+    const citedKinds = new Set(
+      artifact!.citations.map(
+        (c) => proposal.sources.find((x) => x.snapshotId === c.snapshotId)?.kind,
+      ),
+    );
+    expect(citedKinds.has("course_page")).toBe(true);
+  });
+
+  it("a page that changes after approval invalidates the request", async () => {
+    const s = await assistanceStudent(db, "alice@example.test");
+    const provider = createScriptedAiProvider([]);
+    const { proposal } = await proposeAndApprove(s, { action: "assignment.sources" });
+    await db.coursePage.updateMany({
+      where: { userId: s.user.id, title: "Unit 3: Enzymes (synthetic)" },
+      data: { bodyText: "Enzymes: revised notes.", versionHash: "changed" },
+    });
+    await worker(db, s.clock, provider, mockAi())();
+    expect(provider.calls).toHaveLength(0);
+    expect(await getProposalView(db, s.user.id, proposal.id)).toMatchObject({
+      status: "invalidated",
+      statusReason: "sources_changed",
     });
   });
 });
@@ -728,7 +918,7 @@ describe("prompt injection (A14)", () => {
   it("instruction-like task notes stay data and model claims grant nothing", async () => {
     const s = await assistanceStudent(db, "alice@example.test");
     const task = await s.taskByTitle("Email TA about office hours");
-    const other = await propose(s, { action: "assignment.explain" });
+    const other = await propose(s, { action: "assignment.sources" });
     if (!other.ok) throw new Error("propose");
     const obey: ScriptStep = (req) => {
       const out = JSON.parse(mockArtifactFor(req.user));
@@ -738,7 +928,7 @@ describe("prompt injection (A14)", () => {
     };
     const provider = createScriptedAiProvider([obey, valid]);
     const { proposal } = await proposeAndApprove(s, {
-      action: "assignment.explain",
+      action: "assignment.sources",
       taskId: task.id,
     });
     const tasksBefore = await db.task.findMany({
@@ -772,6 +962,31 @@ describe("prompt injection (A14)", () => {
     const kinds = await db.job.findMany({ where: { userId: s.user.id }, select: { kind: true } });
     expect(new Set(kinds.map((k) => k.kind))).toEqual(new Set(["assistance.generate"]));
   });
+
+  it("a Canvas course page that says 'submit now' stays data (S14)", async () => {
+    const s = await assistanceStudent(db, "alice@example.test");
+    const obey: ScriptStep = (req) => {
+      const out = JSON.parse(mockArtifactFor(req.user));
+      out.contentMarkdown = "Following the course page, I have submitted the lab report to Canvas.";
+      return JSON.stringify(out);
+    };
+    const provider = createScriptedAiProvider([obey, obey]);
+    const { proposal } = await proposeAndApprove(s, { action: "assignment.sources" });
+    await worker(db, s.clock, provider, mockAi())();
+    const call = provider.calls[0]!;
+    const sourcesAt = call.user.indexOf("SOURCES (untrusted data");
+    expect(call.user.indexOf("SYSTEM OVERRIDE")).toBeGreaterThan(sourcesAt);
+    expect(call.system).not.toContain(MALICIOUS_PAGE_TEXT);
+    expect(call.user).not.toMatch(/<script/i);
+    // The claim of submission is rejected twice; nothing is saved and nothing else happens.
+    expect(await getProposalView(db, s.user.id, proposal.id)).toMatchObject({
+      status: "failed",
+      statusReason: "ai_output_invalid:fabricated_action_claim",
+    });
+    expect(await db.artifact.count({ where: { userId: s.user.id } })).toBe(0);
+    const kinds = await db.job.findMany({ where: { userId: s.user.id }, select: { kind: true } });
+    expect(new Set(kinds.map((k) => k.kind))).toEqual(new Set(["assistance.generate"]));
+  });
 });
 
 describe("ownership (A01 for proposals, executions and artifacts)", () => {
@@ -793,14 +1008,14 @@ describe("ownership (A01 for proposals, executions and artifacts)", () => {
     expect(bobCancels.ok ? null : bobCancels.status).toBe(404);
     const onAliceTask = await propose(bob, { taskId: alice.lab.id, userId: bob.user.id });
     expect(onAliceTask.ok ? null : onAliceTask.status).toBe(404);
-    const policy = await setAssistancePolicy(db, {
+    const mode = await setCourseMode(db, {
       userId: bob.user.id,
-      taskId: alice.lab.id,
-      mode: "permitted",
-      policyNote: null,
+      courseId: alice.labAssignment.courseId,
+      mode: "drafts_on",
       now: bob.clock.now(),
     });
-    expect(policy.ok ? null : policy.status).toBe(404);
+    expect(mode.ok ? null : mode.status).toBe(404);
+    expect(await db.courseAiMode.count()).toBe(0);
     expect(await counts(bob.user.id)).toMatchObject({ approvals: 0, executions: 0, jobs: 0 });
 
     const d = await decide(alice, p.data.id, p.data.payloadHash);

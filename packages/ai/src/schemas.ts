@@ -9,7 +9,8 @@ import { z } from "zod";
 
 export const ARTIFACT_SCHEMA_VERSION = "assistance-artifact.v1";
 
-export const ARTIFACT_KINDS = ["explanation", "outline", "draft", "review"] as const;
+/** `explanation` is no longer requested (plan v2) but stays valid for earlier artifacts. */
+export const ARTIFACT_KINDS = ["explanation", "outline", "draft", "review", "sources"] as const;
 
 const boundedList = (maxItems: number, maxLen: number) =>
   z.array(z.string().trim().min(1).max(maxLen)).max(maxItems);
@@ -82,7 +83,7 @@ export const ASSISTANCE_ARTIFACT_JSON_SCHEMA: Record<string, unknown> = {
 /** Deterministic brief built from owned records before any model call (never AI-generated). */
 export const AssignmentBriefSchema = z
   .object({
-    version: z.literal("assignment-brief.v1"),
+    version: z.literal("assignment-brief.v2"),
     title: z.string(),
     requirements: z.array(z.string()),
     rubric: z.array(z.object({ description: z.string(), points: z.number().nullable() })),
@@ -94,9 +95,16 @@ export const AssignmentBriefSchema = z
     }),
     missingInputs: z.array(z.string()),
     allowedAssistance: z.object({
-      mode: z.enum(["unknown", "permitted", "limited", "prohibited"]),
-      policyNote: z.string().nullable(),
+      /** The owner's course mode (plan v2 §2); "No course" applies to unlinked tasks. */
+      mode: z.enum(["off", "outline_only", "drafts_on"]),
+      scope: z.enum(["course", "no_course"]),
+      courseName: z.string().nullable(),
       restrictedAssessment: z.boolean(),
+    }),
+    /** Course pages chosen as sources, and the ones left out (never truncated). */
+    courseMaterial: z.object({
+      included: z.array(z.string()),
+      excluded: z.array(z.object({ title: z.string(), reason: z.string() })),
     }),
     sourceRefs: z.array(
       z.object({ kind: z.string(), title: z.string(), canonicalUrl: z.string().nullable() }),

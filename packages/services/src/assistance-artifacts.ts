@@ -6,7 +6,16 @@
  * approved proposal.
  */
 import { recordAudit, type Db, type Prisma } from "@scholar/db";
-import type { ArtifactKindValue } from "@scholar/domain";
+import {
+  ACTION_LABEL,
+  ASSISTANCE_ACTIONS,
+  COURSE_MODE_LABEL,
+  POLICY_BLOCK_MESSAGE,
+  evaluateAssistance,
+  type ArtifactKindValue,
+  type AssistanceAction,
+  type PolicyBlockReason,
+} from "@scholar/domain";
 import {
   budgetStatus,
   failOutcome,
@@ -29,6 +38,7 @@ interface ArtifactDetails {
   limitations?: string[];
   studentReviewChecklist?: string[];
   constraint?: string;
+  courseMode?: string;
   simulated?: boolean;
   repaired?: boolean;
   proposalId?: string;
@@ -364,7 +374,18 @@ export interface TaskAssistanceView {
   ai: { available: boolean; simulated: boolean; model: string | null; message: string | null };
   consent: boolean;
   budget: BudgetStatus;
-  context: Pick<LiveAssistanceContext, "policy" | "restrictedAssessment" | "brief" | "mock">;
+  context: Pick<LiveAssistanceContext, "mode" | "restrictedAssessment" | "brief" | "mock"> & {
+    modeLabel: string;
+  };
+  /** What the course mode allows right now, per action (re-checked on every request). */
+  actions: Array<{
+    action: AssistanceAction;
+    label: string;
+    allowed: boolean;
+    reason: PolicyBlockReason | null;
+    message: string | null;
+    alternative: string | null;
+  }>;
   proposals: ProposalView[];
   artifacts: ArtifactView[];
 }
@@ -397,11 +418,36 @@ export async function getTaskAssistance(
     consent,
     budget,
     context: {
-      policy: ctx.policy,
+      mode: ctx.mode,
+      modeLabel: COURSE_MODE_LABEL[ctx.mode.mode],
       restrictedAssessment: ctx.restrictedAssessment,
       brief: ctx.brief,
       mock: ctx.mock,
     },
+    actions: ASSISTANCE_ACTIONS.map((action) => {
+      const d = evaluateAssistance({
+        action,
+        mode: ctx.mode.mode,
+        restrictedAssessment: ctx.restrictedAssessment,
+      });
+      return d.allowed
+        ? {
+            action,
+            label: ACTION_LABEL[action],
+            allowed: true,
+            reason: null,
+            message: null,
+            alternative: null,
+          }
+        : {
+            action,
+            label: ACTION_LABEL[action],
+            allowed: false,
+            reason: d.reason,
+            message: POLICY_BLOCK_MESSAGE[d.reason],
+            alternative: d.alternative,
+          };
+    }),
     proposals,
     artifacts,
   };

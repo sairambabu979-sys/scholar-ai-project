@@ -1,4 +1,4 @@
-// Scholar AI database schema (Phases 1–6).
+// Scholar AI database schema (Phases 1–7).
 //
 // Conventions (SCHOLAR_AI_PLAN.md §7):
 //  - UUID internal identifiers; provider identifiers stay strings.
@@ -103,18 +103,20 @@ model Verification {
 // ---------------------------------------------------------------------------------------
 
 model Preference {
-  id                     String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  userId                 String    @unique @map("user_id") @db.Uuid
-  syncEnabled            Boolean   @default(true) @map("sync_enabled")
+  id                     String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId                 String     @unique @map("user_id") @db.Uuid
+  syncEnabled            Boolean    @default(true) @map("sync_enabled")
   /// Weekly study availability (Phase 5 consumes it). Shape validated in application code.
-  studyAvailability      Json?     @map("study_availability")
-  aiDataUseNoticeVersion String?   @map("ai_data_use_notice_version")
-  aiDataUseConsent       Boolean?  @map("ai_data_use_consent")
-  aiDataUseDecidedAt     DateTime? @map("ai_data_use_decided_at") @db.Timestamptz(3)
-  aiDailyLimitUsd        Decimal?  @map("ai_daily_limit_usd") @db.Decimal(10, 2)
-  onboardingCompletedAt  DateTime? @map("onboarding_completed_at") @db.Timestamptz(3)
-  createdAt              DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt              DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  studyAvailability      Json?      @map("study_availability")
+  aiDataUseNoticeVersion String?    @map("ai_data_use_notice_version")
+  aiDataUseConsent       Boolean?   @map("ai_data_use_consent")
+  aiDataUseDecidedAt     DateTime?  @map("ai_data_use_decided_at") @db.Timestamptz(3)
+  aiDailyLimitUsd        Decimal?   @map("ai_daily_limit_usd") @db.Decimal(10, 2)
+  /// AI mode for tasks not linked to a Canvas course (plan v2). Default: outline only.
+  noCourseMode           CourseMode @default(outline_only) @map("no_course_mode")
+  onboardingCompletedAt  DateTime?  @map("onboarding_completed_at") @db.Timestamptz(3)
+  createdAt              DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt              DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -237,11 +239,10 @@ model Task {
 
   integration   Integration    @relation(fields: [userId, integrationId], references: [userId, id], onDelete: Cascade)
   taskList      TaskList       @relation(fields: [userId, taskListId], references: [userId, id], onDelete: Cascade)
-  link             TaskLink?
-  manualContext    ManualContext?
-  assistancePolicy AssistancePolicy?
-  proposals        Proposal[]
-  artifacts        Artifact[]
+  link          TaskLink?
+  manualContext ManualContext?
+  proposals     Proposal[]
+  artifacts     Artifact[]
 
   @@unique([integrationId, externalId])
   @@unique([userId, id])
@@ -368,6 +369,7 @@ model Course {
   assignments   Assignment[]
   pages         CoursePage[]
   calendarItems CalendarItem[]
+  aiMode        CourseAiMode?
 
   @@unique([integrationId, externalId])
   @@unique([userId, id])
@@ -554,39 +556,36 @@ model ManualContext {
 // transaction. Model output never changes any of these rows' authority.
 // ---------------------------------------------------------------------------------------
 
-enum AssistanceMode {
-  unknown
-  permitted
-  limited
-  prohibited
+/// Plan v2 per-course AI mode (owner-set). Default: outline only.
+enum CourseMode {
+  off
+  outline_only
+  drafts_on
 }
 
-/// The student's statement of what AI help the course allows for this task. Changing it
-/// invalidates open proposals for the task.
-model AssistancePolicy {
-  id          String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  userId      String         @map("user_id") @db.Uuid
-  taskId      String         @unique @map("task_id") @db.Uuid
-  mode        AssistanceMode @default(unknown)
-  /// Optional instructor-policy excerpt supplied by the student (bounded plain text).
-  policyNote  String?        @map("policy_note")
-  version     Int            @default(1)
-  versionHash String         @map("version_hash")
-  createdAt   DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt   DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+/// The owner's AI mode for one course. Changing it invalidates open requests for that course.
+model CourseAiMode {
+  id        String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String     @map("user_id") @db.Uuid
+  courseId  String     @unique @map("course_id") @db.Uuid
+  mode      CourseMode @default(outline_only)
+  createdAt DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  task Task @relation(fields: [userId, taskId], references: [userId, id], onDelete: Cascade)
+  course Course @relation(fields: [userId, courseId], references: [userId, id], onDelete: Cascade)
 
-  @@unique([userId, taskId])
-  @@map("assistance_policies")
+  @@unique([userId, courseId])
+  @@map("course_ai_modes")
 }
 
 enum SourceKind {
   google_task
   canvas_assignment
   manual_context
+  /// Since plan v2 this snapshot holds the course AI mode (name kept for earlier records).
   assistance_policy
   student_text
+  course_page
 }
 
 /// Immutable, bounded copy of exactly what may be sent to the AI provider. `content_hash`
@@ -613,10 +612,12 @@ model SourceSnapshot {
 }
 
 enum ProposalAction {
+  /// No longer offered (plan v2); kept so earlier records stay readable.
   assignment_explain @map("assignment.explain")
   assignment_outline @map("assignment.outline")
   assignment_draft   @map("assignment.draft")
   assignment_review  @map("assignment.review")
+  assignment_sources @map("assignment.sources")
 }
 
 enum ProposalStatus {
@@ -762,6 +763,7 @@ enum ArtifactKind {
   outline
   draft
   review
+  sources
 }
 
 enum ArtifactOrigin {

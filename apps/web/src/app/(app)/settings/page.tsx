@@ -5,6 +5,8 @@ import { GoogleTasksConnection } from "@/components/google-tasks-connection";
 import { CanvasConnection } from "@/components/canvas-connection";
 import { DisconnectNotice, GoogleCallbackNotice } from "@/components/google-callback-notice";
 import { AiSettings } from "@/components/ai-settings";
+import { CourseModes } from "@/components/course-modes";
+import { listOwnedCourses } from "@scholar/db";
 import { AI_DATA_USE_NOTICE, budgetStatus, hasAiConsent } from "@scholar/services";
 import { db } from "@/lib/db";
 import { aiAvailability } from "@/lib/services";
@@ -23,10 +25,14 @@ export default async function SettingsPage(props: {
   const { google, reason, disconnected } = await props.searchParams;
   const ai = aiAvailability();
   const deploymentLimitUsd = ai.available ? ai.plan.dailyLimitUsd : ai.dailyLimitUsd;
-  const [consent, budget, pref] = await Promise.all([
+  const [consent, budget, pref, courses] = await Promise.all([
     hasAiConsent(db(), user.id),
     budgetStatus(db(), { userId: user.id, now: new Date(), deploymentLimitUsd }),
-    db().preference.findUnique({ where: { userId: user.id }, select: { aiDailyLimitUsd: true } }),
+    db().preference.findUnique({
+      where: { userId: user.id },
+      select: { aiDailyLimitUsd: true, noCourseMode: true },
+    }),
+    listOwnedCourses(db(), user.id),
   ]);
   return (
     <>
@@ -66,12 +72,26 @@ export default async function SettingsPage(props: {
           remainingUsd={budget.remainingUsd}
         />
       </section>
+      <section className="card" aria-labelledby="modes-heading">
+        <h2 id="modes-heading">Course AI modes</h2>
+        <CourseModes
+          courses={courses
+            .filter((c) => c.available)
+            .map((c) => ({
+              id: c.id,
+              label: [c.courseCode, c.name].filter(Boolean).join(" — "),
+              mode: c.mode,
+              mock: c.integration.mode === "mock",
+            }))}
+          noCourseMode={pref?.noCourseMode ?? "outline_only"}
+        />
+      </section>
       <section className="card" aria-labelledby="data-heading">
         <h2 id="data-heading">Your data</h2>
         <p className="small muted">
-          Account export and deletion arrive with production readiness (Phase 7). Disconnecting
-          above erases stored Google credentials immediately, asks Google to revoke them, and can
-          delete imported tasks.
+          Everything stays in your local database. Disconnecting above erases stored Google
+          credentials immediately, asks Google to revoke them, and can delete imported tasks. Your
+          Canvas token lives only in <code>.env.local</code>; remove it there.
         </p>
       </section>
     </>

@@ -12,19 +12,20 @@ const useHydrated = () =>
     () => false,
   );
 
-const ACTIONS = [
-  { id: "assignment.explain", label: "Explain the concepts" },
-  { id: "assignment.outline", label: "Outline a plan" },
-  { id: "assignment.draft", label: "Write a draft for my review" },
-  { id: "assignment.review", label: "Give feedback on my own work" },
+const MODE_OPTIONS = [
+  {
+    id: "outline_only",
+    label: "Outline only (default) — outlines, source lists, feedback on my draft",
+  },
+  { id: "drafts_on", label: "Drafts on — also full drafts, shown only to me" },
+  { id: "off", label: "Off — no AI assignment help" },
 ] as const;
 
-const MODES = [
-  { id: "unknown", label: "Unknown — I haven't checked the rules" },
-  { id: "permitted", label: "Permitted — the course allows AI help like this" },
-  { id: "limited", label: "Limited — some AI help, no full drafts" },
-  { id: "prohibited", label: "Prohibited — no AI help on this assignment" },
-] as const;
+const ALTERNATIVE_TEXT: Record<string, string> = {
+  test_prep: "test prep",
+  "assignment.outline": "Outline a plan",
+  "assignment.sources": "List sources from my course material",
+};
 
 const STATUS_TEXT: Record<string, string> = {
   pending: "Waiting for your decision",
@@ -42,7 +43,9 @@ const STATUS_TEXT: Record<string, string> = {
 
 const REASON_TEXT: Record<string, string> = {
   superseded: "replaced by a newer request",
-  policy_changed: "your assistance policy changed",
+  policy_changed: "the quiz or test status changed",
+  course_mode_changed: "the course's AI mode changed",
+  payload_version_retired: "it was made before course modes and cannot run",
   sources_changed: "the assignment details changed",
   task_deleted: "the task was deleted",
   consent_withdrawn: "you withdrew AI data-use permission",
@@ -115,7 +118,7 @@ export function AssistancePanel(props: {
       ) : null}
 
       <Brief view={view} />
-      <PolicyForm taskId={props.taskId} view={view} />
+      <ModeForm view={view} />
       {!view.consent ? <ConsentForm notice={props.notice} /> : null}
       {view.ai.available ? <RequestForm taskId={props.taskId} view={view} /> : null}
 
@@ -160,6 +163,34 @@ function Brief({ view }: { view: TaskAssistanceView }) {
             </ul>
           </div>
         ) : null}
+        <div data-testid="course-material">
+          <strong>Course pages that would be sent</strong>{" "}
+          <span className="muted">
+            (for an outline, feedback or draft; a source list may include more — each request lists
+            exactly what it sends)
+          </span>
+          {b.courseMaterial.included.length > 0 ? (
+            <ul>
+              {b.courseMaterial.included.map((t) => (
+                <li key={t}>{t}</li>
+              ))}
+            </ul>
+          ) : (
+            <p className="muted">None.</p>
+          )}
+          {b.courseMaterial.excluded.length > 0 ? (
+            <>
+              <strong>Relevant but left out</strong>
+              <ul>
+                {b.courseMaterial.excluded.map((e) => (
+                  <li key={e.title}>
+                    {e.title} — {e.reason}
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : null}
+        </div>
         {b.uncertainty.length > 0 ? (
           <div>
             <strong>Uncertain</strong>
@@ -175,11 +206,11 @@ function Brief({ view }: { view: TaskAssistanceView }) {
   );
 }
 
-function PolicyForm({ taskId, view }: { taskId: string; view: TaskAssistanceView }) {
+function ModeForm({ view }: { view: TaskAssistanceView }) {
   const router = useRouter();
   const hydrated = useHydrated();
-  const [mode, setMode] = useState<string>(view.context.policy.mode);
-  const [note, setNote] = useState(view.context.policy.policyNote ?? "");
+  const current = view.context.mode;
+  const [mode, setMode] = useState<string>(current.mode);
   const [status, setStatus] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -188,15 +219,20 @@ function PolicyForm({ taskId, view }: { taskId: string; view: TaskAssistanceView
     setBusy(true);
     setStatus(null);
     try {
-      const r = await apiFetch<{ invalidated: number }>(`/tasks/${taskId}/assistance-policy`, {
-        method: "PUT",
-        body: { mode, policyNote: note.trim() || null },
-      });
-      setStatus(
-        r.invalidated > 0
-          ? `Saved. ${r.invalidated} open request(s) were cancelled because the rules changed.`
-          : "Saved.",
-      );
+      if (current.scope === "course" && current.courseId) {
+        const r = await apiFetch<{ invalidated: number }>(`/courses/${current.courseId}/mode`, {
+          method: "PUT",
+          body: { mode },
+        });
+        setStatus(
+          r.invalidated > 0
+            ? `Saved. ${r.invalidated} open request(s) for this course are no longer valid.`
+            : "Saved.",
+        );
+      } else {
+        await apiFetch("/me/preferences", { method: "PATCH", body: { noCourseMode: mode } });
+        setStatus("Saved. Open requests made under the old mode are no longer valid.");
+      }
       router.refresh();
     } catch (e) {
       setStatus(errorText(e));
@@ -205,43 +241,41 @@ function PolicyForm({ taskId, view }: { taskId: string; view: TaskAssistanceView
     }
   }
 
+  const scopeText =
+    current.scope === "course" ? (current.courseName ?? "this course") : "tasks without a course";
   return (
-    <form
-      onSubmit={save}
-      className="stack"
-      aria-label="Assistance policy"
-      data-testid="policy-form"
-    >
+    <form onSubmit={save} className="stack" aria-label="Course AI mode" data-testid="mode-form">
       {view.context.restrictedAssessment ? (
         <p className="notice small" data-testid="restricted-notice">
-          This is a quiz or test that is still open or upcoming. Scholar AI will only explain the
-          underlying ideas with analogous examples — never answers — whatever you choose below.
+          This is a quiz or test that is still open or upcoming. Whatever the mode, Scholar AI will
+          only list study sources from your course material — never answers. Use test prep to study.
         </p>
       ) : null}
       <div className="field">
-        <label htmlFor="policy-mode">What does the course allow for this assignment?</label>
-        <select id="policy-mode" value={mode} onChange={(e) => setMode(e.target.value)}>
-          {MODES.map((m) => (
+        <label htmlFor="course-mode">AI mode for {scopeText}</label>
+        <select id="course-mode" value={mode} onChange={(e) => setMode(e.target.value)}>
+          {MODE_OPTIONS.map((m) => (
             <option key={m.id} value={m.id}>
               {m.label}
             </option>
           ))}
         </select>
-      </div>
-      <div className="field">
-        <label htmlFor="policy-note">Instructor policy excerpt (optional)</label>
-        <textarea
-          id="policy-note"
-          value={note}
-          onChange={(e) => setNote(e.target.value)}
-          rows={2}
-          maxLength={2000}
-          style={{ width: "100%" }}
-        />
+        <span className="small muted">
+          Scholar AI cannot see the course&apos;s AI policy. Choosing &ldquo;drafts on&rdquo; is
+          your statement that the course allows it.
+          {current.scope === "no_course" ? " This mode applies to every unlinked task." : ""}
+        </span>
       </div>
       <div className="row">
-        <button type="submit" className="secondary" disabled={!hydrated || busy}>
-          Save assistance policy
+        <span className="badge" data-testid="current-mode">
+          Current: {view.context.modeLabel}
+        </span>
+        <button
+          type="submit"
+          className="secondary"
+          disabled={!hydrated || busy || mode === current.mode}
+        >
+          Save mode
         </button>
         {status ? (
           <span role="status" className="small">
@@ -294,7 +328,8 @@ function ConsentForm({ notice }: { notice: string[] }) {
 function RequestForm({ taskId, view }: { taskId: string; view: TaskAssistanceView }) {
   const router = useRouter();
   const hydrated = useHydrated();
-  const [action, setAction] = useState<string>("assignment.outline");
+  const firstAllowed = view.actions.find((a) => a.allowed)?.action ?? null;
+  const [action, setAction] = useState<string>(firstAllowed ?? "assignment.outline");
   const [length, setLength] = useState("brief");
   const [focus, setFocus] = useState("");
   const [studentText, setStudentText] = useState("");
@@ -323,7 +358,7 @@ function RequestForm({ taskId, view }: { taskId: string; view: TaskAssistanceVie
     } catch (e) {
       const alt = e instanceof ClientApiError ? e.details?.alternative : undefined;
       setStatus(
-        `${errorText(e)}${typeof alt === "string" ? ` (Try: ${ACTIONS.find((a) => a.id === alt)?.label ?? alt})` : ""}`,
+        `${errorText(e)}${typeof alt === "string" ? ` (Try: ${ALTERNATIVE_TEXT[alt] ?? alt})` : ""}`,
       );
     } finally {
       setBusy(false);
@@ -341,19 +376,32 @@ function RequestForm({ taskId, view }: { taskId: string; view: TaskAssistanceVie
         <legend className="small">
           <strong>Request help</strong> (spend left today: {usd(view.budget.remainingUsd)})
         </legend>
-        {ACTIONS.map((a) => (
-          <label key={a.id} className="checkbox">
-            <input
-              type="radio"
-              name="action"
-              value={a.id}
-              checked={action === a.id}
-              onChange={() => setAction(a.id)}
-            />
-            {a.label}
-          </label>
+        {view.actions.map((a) => (
+          <div key={a.action}>
+            <label className="checkbox" data-testid={`action-${a.action}`}>
+              <input
+                type="radio"
+                name="action"
+                value={a.action}
+                checked={action === a.action}
+                disabled={!a.allowed}
+                onChange={() => setAction(a.action)}
+              />
+              {a.label}
+            </label>
+            {!a.allowed && a.message ? (
+              <p className="small muted" data-testid={`action-blocked-${a.action}`}>
+                {a.message}
+              </p>
+            ) : null}
+          </div>
         ))}
       </fieldset>
+      {firstAllowed === null ? (
+        <p className="notice small" data-testid="no-actions">
+          No assignment help is available under this mode.
+        </p>
+      ) : null}
       <div className="row">
         <div className="field">
           <label htmlFor="req-length">Length</label>
@@ -388,7 +436,7 @@ function RequestForm({ taskId, view }: { taskId: string; view: TaskAssistanceVie
         </div>
       ) : null}
       <div className="row">
-        <button type="submit" disabled={!hydrated || busy}>
+        <button type="submit" disabled={!hydrated || busy || firstAllowed === null}>
           Prepare request
         </button>
         <span className="small muted">Preparing a request does not contact the AI provider.</span>
@@ -465,6 +513,10 @@ function ProposalCard({ proposal: p, consent }: { proposal: ProposalView; consen
             <li>
               Help: {p.actionLabel} ({p.parameters.length}
               {p.parameters.focus ? `, focus: ${p.parameters.focus}` : ""})
+            </li>
+            <li data-testid="approval-mode">
+              Course mode: {p.policy.modeLabel} ·{" "}
+              {p.policy.scope === "course" ? (p.policy.courseName ?? "course") : "No course"}
             </li>
             <li data-testid="approval-constraint">Rule applied: {p.policy.constraintLabel}</li>
             <li>

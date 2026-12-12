@@ -29,6 +29,7 @@ export async function getProfile(db: Db, userId: string) {
       aiDataUseConsent: true,
       aiDataUseNoticeVersion: true,
       aiDailyLimitUsd: true,
+      noCourseMode: true,
     },
   });
   return { ...user, timezone: user.timezone ?? "UTC", preference };
