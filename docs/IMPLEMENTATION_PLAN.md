@@ -1,8 +1,11 @@
 # Scholar AI — Phased Implementation Plan and Gate Tracker
 
-Source of truth: [`SCHOLAR_AI_PLAN.md`](../SCHOLAR_AI_PLAN.md). That blueprint is itself a
-reconstruction (see its §1); if the original finalized plan surfaces, diff it against §1
-before changing scope. This file maps the blueprint's milestones M0–M6 onto build phases and
+Source of truth: [`SCHOLAR_AI_PLAN.md`](../SCHOLAR_AI_PLAN.md).
+
+**Scope change (2026-12-12):** the owner replaced the multi-user v1 plan with a single-student,
+local scope (plan v2). Phases 1–4 below were built against v1 and stay as the base; the old
+Phases 5–7 (study system, Google Task completion, production readiness) are superseded by the
+new Phases 5–8. Gate tables for Phases 1–4 are kept as the historical record. This file maps the blueprint's milestones M0–M6 onto build phases and
 records which completion gates have actually passed. A gate is marked passed only with
 evidence (a test, a command, or a recorded live check). A mocked check never counts as a
 live provider check.
@@ -14,18 +17,19 @@ Legend: `[x]` done and verified · `[ ]` not done · `[~]` partially done (see n
 
 ## Phase overview
 
-| Phase | Blueprint milestone(s)        | Outcome                                                                                           | External prerequisites                                                   |
-| ----- | ----------------------------- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| **1** | **M0 + first vertical slice** | Workspace, DB, auth skeleton, mock Google Tasks adapter, durable worker, fixture-backed dashboard | None (mock mode)                                                         |
-| 2     | M1                            | Real read-only Google Tasks OAuth, encrypted tokens, live sync, reconnect                         | Google Cloud project, OAuth client, consent screen, test user            |
-| 3     | M2                            | Canvas read-only context via institution OAuth, matching, manual fallback                         | Institution developer key + base URL **or** decision to ship manual mode |
-| 4     | M3                            | Immutable proposals, approvals, budgets, validated AI artifacts                                   | Anthropic API key, model ID, spend limit                                 |
-| 5     | M4                            | Study system (packs, practice, schedules)                                                         | Same as Phase 4                                                          |
-| 6     | M5                            | Separately approved Google Task completion                                                        | Incremental Tasks write consent on a disposable test task                |
-| 7     | M6                            | Production readiness (deploy, backups, deletion/export, runbooks)                                 | Host, managed secrets/KMS, owner approval to deploy                      |
+| Phase | Plan                | Outcome                                                                                           | Owner prerequisites                                                   |
+| ----- | ------------------- | ------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| 1     | v1 M0 + first slice | Workspace, DB, auth skeleton, mock Google Tasks adapter, durable worker, fixture-backed dashboard | None (mock mode)                                                      |
+| 2     | v1 M1               | Read-only Google Tasks OAuth, encrypted tokens, live sync, reconnect                              | Google Cloud project, OAuth client, consent screen, test user         |
+| 3     | v1 M2               | Canvas context (institution OAuth), matching, manual fallback                                     | Superseded for Canvas access by Phase 6                               |
+| 4     | v1 M3               | Immutable proposals, approvals, budgets, validated AI artifacts                                   | Anthropic API key for live AI                                         |
+| **5** | v2 §10              | Google Tasks sign-in and sync verified on the owner's real account, single-owner configuration    | Owner's Google OAuth client (testing mode); owner runs the smoke test |
+| 6     | v2 §10              | Canvas read with the owner's personal access token (GET-only), Canvas OAuth removed               | Owner's Canvas token in `.env.local` (if the school allows tokens)    |
+| 7     | v2 §10              | Per-course modes (off / outline only / drafts on) and assignment help                             | None beyond Phase 4 (mock AI until a key is added)                    |
+| 8     | v2 §10              | Test prep: test detection, cited study pack, flashcards, practice quiz, bounded schedule          | Same as Phase 7                                                       |
 
-**Deployment rule:** nothing is deployed publicly without the owner's explicit approval.
-Phases 1–6 run locally or in CI only.
+**Deployment rule:** Scholar AI runs on the owner's machine only (plan v2). Nothing is deployed,
+merged, or pushed to `main` by Claude.
 
 ---
 
@@ -320,21 +324,38 @@ rolling 24 hours, not the student's calendar day; artifacts are shown as plain e
 rather than rendered Markdown; deleting imported tasks on disconnect also deletes their saved
 AI results (the confirmation now says so).
 
-## Phase 5 — M4: study system
+## Phase 5 — Google Tasks sign-in and sync (real account)
 
-- [ ] Study plan request, approved study-pack generation, practice attempts, weak-topic hints
-- [ ] DST-aware scheduling; nothing after the test date; unscheduled plan if date unknown
+- [ ] Live mode requires `AUTH_ALLOWED_EMAILS` with exactly the owner's email
+- [ ] Web server bound to `127.0.0.1`; `npm run doctor` configuration check
+- [ ] Local setup guide and owner smoke-test checklist (sign-in, connect, import, date-only dates,
+      reconnect after revoking)
+- [ ] **Owner smoke test on the real account — owner action**
 
-## Phase 6 — M5: approved Google Task completion
+## Phase 6 — Canvas personal-token read
 
-- [ ] Incremental write consent; exact diff; separate approval; refetch + version compare;
-      GET reconciliation after lost response; `EXTERNAL_WRITES_ENABLED` gate
+- [ ] Token-mode Canvas client: GET-only transport, endpoint allowlist, guarded fetch
+- [ ] Courses, assignments with own submission state, calendar events, course pages
+- [ ] Canvas OAuth routes, token envelopes and developer-key config removed
+- [ ] Tests: non-GET and foreign-host requests never leave the process; token never logged
+- [ ] **Owner smoke test with their Canvas token — owner action**
 
-## Phase 7 — M6: production readiness
+## Phase 7 — Course modes and assignment help
 
-- [ ] Deployment (only after owner approval), managed secrets/KMS, backups + restore drill
-- [ ] Account export/delete, retention jobs, tombstone reapplication on restore
-- [ ] Accessibility and mobile checks, runbooks, provider consent configuration
+- [ ] `course_modes` (off / outline only / drafts on, default outline only) replacing per-task
+      policies; "No course" mode
+- [ ] Actions: outline, source list, feedback on my draft, draft (drafts on only)
+- [ ] Mode enforced at proposal creation and execution; mode change invalidates open requests;
+      open-quiz rule kept
+
+## Phase 8 — Test prep
+
+- [ ] Test candidates from Canvas quizzes/calendar and Google Tasks; owner confirms test and date
+- [ ] Material selection; approved study-pack generation (explanations with verified citations,
+      flashcards, practice quiz with explanations)
+- [ ] Deterministic, DST-aware schedule that never reaches the test; unscheduled when the date
+      is unknown; "no available time" surfaced
+- [ ] Local practice attempts
 
 ---
 
