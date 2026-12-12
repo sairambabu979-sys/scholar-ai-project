@@ -2,17 +2,19 @@ import type { IntegrationsMode } from "@scholar/config";
 import type { Db } from "@scholar/db";
 import { isValidDateOnly, todayInTimeZone, type Clock } from "@scholar/domain";
 import {
-  LiveCanvasClient,
   LiveGoogleTasksClient,
   ProviderError,
-  type CanvasOAuthConfig,
   type CanvasReadClient,
   type FetchLike,
   type GoogleOAuthClientConfig,
   type GoogleTasksReadClient,
 } from "@scholar/integrations";
 import type { Keyring } from "@scholar/security";
-import { createCanvasTokenProvider, createGoogleTokenProvider } from "@scholar/services";
+import {
+  createGoogleTokenProvider,
+  createLiveCanvasClient,
+  type CanvasTokenConfig,
+} from "@scholar/services";
 import {
   buildMockCanvasDataset,
   buildMockGoogleTasksDataset,
@@ -78,16 +80,16 @@ export function createGoogleTasksClientFactory(opts: {
 }
 
 export interface LiveCanvasDeps {
-  db: Db;
-  keyring: Keyring;
-  /** Origin-guarded fetch (connect-time DNS checks, no redirects) for the Canvas origin. */
-  fetch: FetchLike;
-  oauth: CanvasOAuthConfig;
+  /** The owner's Canvas origin and personal token (from .env.local). */
+  config: CanvasTokenConfig;
+  /** Test-only transport override; production uses the origin-guarded fetch. */
+  fetch?: FetchLike;
 }
 
 /**
  * Canvas client selection with the same no-fallback rules. A live integration must be on the
- * single configured, approved origin; anything else is refused before any request is made.
+ * single configured origin; anything else is refused before any request is made. The live
+ * client always sends GET only (see packages/integrations/src/canvas/read-only.ts).
  */
 export function createCanvasClientFactory(opts: {
   integrationsMode: IntegrationsMode;
@@ -112,22 +114,8 @@ export function createCanvasClientFactory(opts: {
     if (opts.integrationsMode !== "live")
       throw new ProviderError("unavailable", "live_integration_in_mock_mode");
     if (!opts.live) throw new ProviderError("unavailable", "canvas_not_configured");
-    if (integration.baseUrl !== opts.live.oauth.origin)
+    if (integration.baseUrl !== opts.live.config.origin)
       throw new ProviderError("unavailable", "canvas_origin_mismatch");
-    const live = opts.live;
-    return new LiveCanvasClient({
-      origin: live.oauth.origin,
-      fetch: live.fetch,
-      tokens: createCanvasTokenProvider(
-        {
-          db: live.db,
-          keyring: live.keyring,
-          clock: opts.clock,
-          fetch: live.fetch,
-          oauth: live.oauth,
-        },
-        { id: integration.id, userId: integration.userId },
-      ),
-    });
+    return createLiveCanvasClient(opts.live.config, opts.live.fetch);
   };
 }

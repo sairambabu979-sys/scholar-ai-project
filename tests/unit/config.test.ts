@@ -22,7 +22,6 @@ const prodBase = {
   GOOGLE_CLIENT_SECRET: "client-secret",
   GOOGLE_AUTH_REDIRECT_URI: "https://scholar.app.example/api/auth/callback/google",
   GOOGLE_TASKS_REDIRECT_URI: "https://scholar.app.example/api/v1/integrations/google/callback",
-  CANVAS_REDIRECT_URI: "https://scholar.app.example/api/v1/integrations/canvas/callback",
   TOKEN_ENCRYPTION_KEY_BASE64: Buffer.alloc(32, 7).toString("base64"),
   INTEGRATIONS_MODE: "live",
   EXTERNAL_WRITES_ENABLED: "false",
@@ -51,7 +50,7 @@ describe("environment validation", () => {
     for (const key of [
       "AUTH_SECRET",
       "GOOGLE_CLIENT_SECRET",
-      "CANVAS_CLIENT_SECRET",
+      "CANVAS_ACCESS_TOKEN",
       "TOKEN_ENCRYPTION_KEY_BASE64",
       "ANTHROPIC_API_KEY",
       "DEMO_PASSWORD",
@@ -110,21 +109,55 @@ describe("environment validation", () => {
     ).toMatch(/GOOGLE_TASKS_REDIRECT_URI/);
   });
 
-  it("requires an https origin for Canvas when enabled", () => {
-    const base = {
+  it("Canvas needs the school's https origin and a token, only in live mode", () => {
+    const live = {
       ...template,
+      INTEGRATIONS_MODE: "live",
+      GOOGLE_CLIENT_ID: "id",
+      GOOGLE_CLIENT_SECRET: "secret",
+      AUTH_ALLOWED_EMAILS: "owner@example.test",
       TOKEN_ENCRYPTION_KEY_BASE64: Buffer.alloc(32, 3).toString("base64"),
-      CANVAS_ENABLED: "true",
-      CANVAS_CLIENT_ID: "a",
-      CANVAS_CLIENT_SECRET: "b",
     };
-    expect(issuesOf({ ...base, CANVAS_BASE_URL: "http://canvas.school.example" }).join()).toMatch(
-      /CANVAS_BASE_URL/,
+    const token = "1234~SyntheticTokenValueForTests0123456789";
+    for (const bad of [
+      "http://canvas.school.example",
+      "https://canvas.school.example/x",
+      "https://10.0.0.5",
+      "https://canvas.school.example:8443",
+    ]) {
+      expect(
+        issuesOf({ ...live, CANVAS_BASE_URL: bad, CANVAS_ACCESS_TOKEN: token }).join(),
+        bad,
+      ).toMatch(/CANVAS_BASE_URL/);
+    }
+    expect(issuesOf({ ...live, CANVAS_BASE_URL: "https://canvas.school.example" }).join()).toMatch(
+      /CANVAS_ACCESS_TOKEN is empty/,
     );
     expect(
-      issuesOf({ ...base, CANVAS_BASE_URL: "https://canvas.school.example/x" }).join(),
-    ).toMatch(/CANVAS_BASE_URL/);
-    expect(issuesOf({ ...base, CANVAS_BASE_URL: "https://canvas.school.example" })).toEqual([]);
+      issuesOf({
+        ...live,
+        CANVAS_BASE_URL: "https://canvas.school.example",
+        CANVAS_ACCESS_TOKEN: "has spaces in it which is wrong",
+      }).join(),
+    ).toMatch(/does not look like/);
+    const ok = parseEnv({
+      ...live,
+      CANVAS_BASE_URL: "https://canvas.school.example/",
+      CANVAS_ACCESS_TOKEN: token,
+    }).env.canvas;
+    expect(ok).toEqual({
+      configured: true,
+      origin: "https://canvas.school.example",
+      accessToken: token,
+    });
+    expect(parseEnv(live).env.canvas).toEqual({ configured: false });
+    const mock = parseEnv({
+      ...template,
+      CANVAS_BASE_URL: "https://canvas.school.example",
+      CANVAS_ACCESS_TOKEN: token,
+    });
+    expect(mock.env.canvas.configured).toBe(false);
+    expect(mock.warnings.join()).toMatch(/ignored in mock mode/);
   });
 
   it("live mode requires a token encryption key and the Tasks redirect URI", () => {
@@ -153,19 +186,6 @@ describe("environment validation", () => {
     ).toMatch(/PREVIOUS_KEYS/);
     const ok = `old:${Buffer.alloc(32, 2).toString("base64")}`;
     expect(issuesOf({ ...template, TOKEN_ENCRYPTION_PREVIOUS_KEYS: ok })).toEqual([]);
-  });
-
-  it("accepts only read-only Canvas scopes", () => {
-    expect(issuesOf({ ...template, CANVAS_SCOPES: "url:GET|/api/v1/courses" })).toEqual([]);
-    expect(
-      issuesOf({
-        ...template,
-        CANVAS_SCOPES: "url:POST|/api/v1/courses/:id/assignments/:id/submissions",
-      }).join(),
-    ).toMatch(/CANVAS_SCOPES/);
-    expect(issuesOf({ ...template, CANVAS_SCOPES: "url:PUT|/api/v1/x" }).join()).toMatch(
-      /CANVAS_SCOPES/,
-    );
   });
 
   it("live mode requires Google sign-in credentials", () => {
@@ -200,7 +220,6 @@ describe("environment validation", () => {
       DATABASE_URL: "postgresql://scholar:local-development-only@localhost:5432/scholar",
       GOOGLE_AUTH_REDIRECT_URI: "http://localhost:3000/api/auth/callback/google",
       GOOGLE_TASKS_REDIRECT_URI: "http://localhost:3000/api/v1/integrations/google/callback",
-      CANVAS_REDIRECT_URI: "http://localhost:3000/api/v1/integrations/canvas/callback",
     };
     expect(issuesOf(local)).toEqual([]);
     expect(issuesOf({ ...local, APP_URL: "http://127.0.0.1:3000" }).join()).toMatch(

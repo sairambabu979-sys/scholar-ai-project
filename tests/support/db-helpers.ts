@@ -10,7 +10,8 @@ export function testDb(): Db {
 /** Wipe all application tables (test database only). */
 export async function resetDatabase(db: Db): Promise<void> {
   await db.$executeRawUnsafe(`
-    TRUNCATE TABLE idempotency_keys, ai_usage, artifacts, executions, approvals, proposal_sources,
+    TRUNCATE TABLE course_pages, calendar_items,
+      idempotency_keys, ai_usage, artifacts, executions, approvals, proposal_sources,
       proposals, source_snapshots, assistance_policies,
       audit_events, jobs, oauth_states, token_envelopes, task_links, manual_contexts,
       submission_snapshots, assignments, courses, sync_cursors, sync_runs,

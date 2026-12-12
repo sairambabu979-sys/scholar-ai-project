@@ -100,6 +100,28 @@ describe("npm run doctor", () => {
     expect(formatChecks(checks)).not.toContain("test-key-not-real");
   });
 
+  it("reports Canvas without printing the token", async () => {
+    const token = "1234~SyntheticTokenValueForTests0123456789";
+    const checks = await runDoctorChecks({
+      raw: {
+        ...live,
+        CANVAS_BASE_URL: "https://canvas.school.example",
+        CANVAS_ACCESS_TOKEN: token,
+      },
+      migrationNames: migrations,
+      probeDatabase: healthy,
+    });
+    const out = formatChecks(checks);
+    expect(out).toContain("Canvas: personal token set for https://canvas.school.example");
+    expect(out).not.toContain(token);
+    const missing = await runDoctorChecks({
+      raw: { ...live, CANVAS_BASE_URL: "https://canvas.school.example" },
+      migrationNames: migrations,
+      probeDatabase: healthy,
+    });
+    expect(missing.find((c) => c.status === "fail")?.title).toMatch(/CANVAS_ACCESS_TOKEN is empty/);
+  });
+
   it("masks emails", () => {
     expect(maskEmail("student@school.example")).toBe("s***@school.example");
   });

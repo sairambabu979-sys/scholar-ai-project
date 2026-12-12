@@ -10,7 +10,7 @@ export class MockCanvasClient implements CanvasReadClient {
   readonly mode = "mock" as const;
   readonly calls: Array<{ op: string; course?: string; page: number }> = [];
   private failures: Array<{
-    op: "courses" | "assignments";
+    op: "courses" | "assignments" | "pages" | "calendar";
     course?: string;
     page: number;
     error: ProviderError;
@@ -22,7 +22,7 @@ export class MockCanvasClient implements CanvasReadClient {
   ) {}
 
   injectFailure(f: {
-    op: "courses" | "assignments";
+    op: "courses" | "assignments" | "pages" | "calendar";
     course?: string;
     page: number;
     error: ProviderError;
@@ -37,7 +37,7 @@ export class MockCanvasClient implements CanvasReadClient {
   }
 
   private page<T>(
-    op: "courses" | "assignments",
+    op: "courses" | "assignments" | "pages" | "calendar",
     items: T[],
     next: string | undefined,
     course?: string,
@@ -65,5 +65,30 @@ export class MockCanvasClient implements CanvasReadClient {
     const list = this.data.assignments[course];
     if (!list) throw new ProviderError("not_found", "canvas_not_found");
     return this.page("assignments", list, next, course);
+  }
+
+  async getProfile(): Promise<unknown> {
+    this.calls.push({ op: "profile", page: 0 });
+    return structuredClone(this.data.profile);
+  }
+
+  async listPages(course: string, next?: string): Promise<Page<unknown>> {
+    if (!this.data.assignments[course]) throw new ProviderError("not_found", "canvas_not_found");
+    return this.page("pages", this.data.pages[course] ?? [], next, course);
+  }
+
+  async listCalendarEvents(
+    courses: string[],
+    window: { start: string; end: string },
+    next?: string,
+  ): Promise<Page<unknown>> {
+    const codes = new Set(courses.map((c) => `course_${c}`));
+    const start = new Date(window.start).getTime();
+    const end = new Date(window.end).getTime();
+    const items = this.data.calendarEvents.filter((e) => {
+      const t = new Date(String(e.start_at)).getTime();
+      return codes.has(String(e.context_code)) && t >= start && t <= end;
+    });
+    return this.page("calendar", items, next);
   }
 }

@@ -1,10 +1,12 @@
 import type { AppEnv } from "@scholar/config";
 import {
-  CANVAS_DEFAULT_SCOPES,
-  type CanvasOAuthConfig,
+  LiveCanvasClient,
+  staticCanvasToken,
+  type CanvasReadClient,
+  type FetchLike,
   type GoogleOAuthClientConfig,
 } from "@scholar/integrations";
-import { Keyring } from "@scholar/security";
+import { createGuardedFetch, Keyring } from "@scholar/security";
 
 /** The token keyring, or null when no encryption key is configured (mock mode only). */
 export function keyringFromEnv(env: AppEnv): Keyring | null {
@@ -23,24 +25,30 @@ export function googleTasksOAuthFromEnv(env: AppEnv): GoogleOAuthClientConfig | 
   return { clientId: g.clientId, clientSecret: g.clientSecret, redirectUri: g.tasksRedirectUri };
 }
 
-/** Canvas OAuth settings for the configured institution origin; null unless live + enabled. */
-export function canvasOAuthFromEnv(env: AppEnv): CanvasOAuthConfig | null {
+export interface CanvasTokenConfig {
+  origin: string;
+  /** Sensitive: never log or store. */
+  token: string;
+}
+
+/** The owner's Canvas origin and token; null unless live mode has both. */
+export function canvasTokenFromEnv(env: AppEnv): CanvasTokenConfig | null {
   const c = env.canvas;
-  if (
-    env.integrationsMode !== "live" ||
-    !c.enabled ||
-    !c.origin ||
-    !c.clientId ||
-    !c.clientSecret ||
-    !c.redirectUri
-  ) {
-    return null;
-  }
-  return {
-    origin: c.origin,
-    clientId: c.clientId,
-    clientSecret: c.clientSecret,
-    redirectUri: c.redirectUri,
-    scopes: c.scopes.length > 0 ? c.scopes : [...CANVAS_DEFAULT_SCOPES],
-  };
+  if (env.integrationsMode !== "live" || !c.configured || !c.origin || !c.accessToken) return null;
+  return { origin: c.origin, token: c.accessToken };
+}
+
+/**
+ * The live Canvas client: GET-only transport (always), origin-guarded fetch with DNS checks and
+ * no redirects (by default), the owner's token. `fetch` is injectable for tests only.
+ */
+export function createLiveCanvasClient(
+  config: CanvasTokenConfig,
+  fetch: FetchLike = createGuardedFetch({ allowedOrigins: [config.origin] }),
+): CanvasReadClient {
+  return new LiveCanvasClient({
+    origin: config.origin,
+    fetch,
+    tokens: staticCanvasToken(config.token),
+  });
 }

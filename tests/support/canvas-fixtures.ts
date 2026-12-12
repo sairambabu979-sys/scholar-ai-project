@@ -1,8 +1,5 @@
-import { randomBytes } from "node:crypto";
 import { connectMockCanvas, type Db } from "@scholar/db";
-import { CANVAS_DEFAULT_SCOPES } from "@scholar/integrations";
-import { Keyring } from "@scholar/security";
-import type { CanvasConnectionDeps } from "@scholar/services";
+import { createLiveCanvasClient, type CanvasTokenDeps } from "@scholar/services";
 import {
   buildMockCanvasDataset,
   FakeCanvas,
@@ -12,6 +9,9 @@ import {
 } from "@scholar/testing";
 import { createCanvasClientFactory } from "../../apps/worker/src/client-factory.ts";
 import { silentLogger } from "./db-helpers.ts";
+
+/** Synthetic personal access token for the fake Canvas (not a real credential). */
+export const SYNTHETIC_CANVAS_TOKEN = "4242~SyntheticCanvasTokenForTests0123456789";
 
 export const ANCHOR = "2026-11-04";
 
@@ -30,37 +30,26 @@ export async function mockCanvas(db: Db, userId: string) {
   };
 }
 
-/** Live-mode Canvas harness against the fake HTTP Canvas. */
+/** Live-mode Canvas harness: the owner's personal token against the fake HTTP Canvas. */
 export function liveCanvas(db: Db) {
   const clock = new FixedClock("2026-11-04T15:00:00.000Z");
-  const keyring = new Keyring({ id: "test-k1", key: randomBytes(32) });
-  const oauth = {
-    origin: MOCK_CANVAS_ORIGIN,
-    clientId: "canvas-client-id",
-    clientSecret: "canvas-client-secret",
-    redirectUri: "http://localhost:3100/api/v1/integrations/canvas/callback",
-    scopes: [...CANVAS_DEFAULT_SCOPES],
-  };
+  const config = { origin: MOCK_CANVAS_ORIGIN, token: SYNTHETIC_CANVAS_TOKEN };
   const fake = new FakeCanvas({
     origin: MOCK_CANVAS_ORIGIN,
-    clientId: oauth.clientId,
-    clientSecret: oauth.clientSecret,
-    clock,
+    token: SYNTHETIC_CANVAS_TOKEN,
     data: buildMockCanvasDataset(ANCHOR),
   });
-  const deps: CanvasConnectionDeps = {
+  const deps: CanvasTokenDeps = {
     db,
-    keyring,
-    fetch: fake.fetch,
     clock,
-    oauth,
-    appOrigin: "http://localhost:3100",
+    client: createLiveCanvasClient(config, fake.fetch),
+    origin: MOCK_CANVAS_ORIGIN,
     logger: silentLogger,
   };
   const clientFor = createCanvasClientFactory({
     integrationsMode: "live",
     clock,
-    live: { db, keyring, fetch: fake.fetch, oauth },
+    live: { config, fetch: fake.fetch },
   });
-  return { clock, keyring, oauth, fake, deps, clientFor };
+  return { clock, config, fake, deps, clientFor };
 }

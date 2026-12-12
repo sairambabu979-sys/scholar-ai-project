@@ -1,7 +1,11 @@
 /**
- * Canvas connection lifecycle for ONE configured, institution-approved origin (milestone M2).
- * Uses the shared OAuth transaction, sealed token storage and serialized refresh. Read-only:
- * the requested scopes cover GET endpoints only.
+ * Canvas connection with the owner's personal access token (plan v2 §3).
+ *
+ * The token lives only in `.env.local`. Connecting verifies it by reading the owner's own
+ * profile (`GET /api/v1/users/self`), records an integration for that Canvas account and
+ * origin, retires any synthetic Canvas data, and queues the first sync. Nothing about the
+ * token is stored in the database; disconnecting stops its use, and only the owner can delete
+ * it in Canvas.
  */
 import {
   cancelJobsForIntegration,
@@ -11,260 +15,137 @@ import {
   type Db,
 } from "@scholar/db";
 import type { Clock } from "@scholar/domain";
-import {
-  buildCanvasAuthorizationUrl,
-  codeChallengeS256,
-  exchangeCanvasCode,
-  ProviderError,
-  refreshCanvasToken,
-  revokeCanvasToken,
-  type AccessTokenProvider,
-  type CanvasOAuthConfig,
-  type FetchLike,
-} from "@scholar/integrations";
-import type { Keyring, Logger } from "@scholar/security";
-import { consumeOAuthTransaction, createOAuthTransaction, type ReturnPath } from "./oauth-state.ts";
-import { createTokenProvider, type TokenProviderDeps } from "./token-provider.ts";
-import { openTokens, writeEnvelope } from "./token-store.ts";
+import { canvasProfileSchema, isProviderError, type CanvasReadClient } from "@scholar/integrations";
+import type { Logger } from "@scholar/security";
 
 export const CANVAS_PROVIDER = "canvas";
 export const CANVAS_SYNC_JOB = "canvas.sync";
 
-export interface CanvasConnectionDeps {
+export interface CanvasTokenDeps {
   db: Db;
-  keyring: Keyring;
-  /** Guarded fetch restricted to the Canvas origin (connect-time DNS checks, no redirects). */
-  fetch: FetchLike;
   clock: Clock;
-  oauth: CanvasOAuthConfig;
-  appOrigin: string;
+  /** Live client for the configured origin, authenticated with the owner's token. */
+  client: CanvasReadClient;
+  origin: string;
   logger?: Logger;
 }
 
-export async function startCanvasConnection(
-  deps: CanvasConnectionDeps,
-  input: { userId: string; sessionId: string; returnPath: ReturnPath; requestId?: string },
-): Promise<{ authorizationUrl: string }> {
+export type CanvasConnectFailure =
+  "token_rejected" | "unreachable" | "url_policy" | "unexpected_response";
+
+export type CanvasConnectResult =
+  { ok: true; integrationId: string; jobId: string } | { ok: false; reason: CanvasConnectFailure };
+
+export async function connectCanvasWithToken(
+  deps: CanvasTokenDeps,
+  input: { userId: string; requestId?: string },
+): Promise<CanvasConnectResult> {
   const now = deps.clock.now();
-  const { state, codeVerifier } = await createOAuthTransaction(deps.db, deps.keyring, {
-    provider: CANVAS_PROVIDER,
-    userId: input.userId,
-    sessionId: input.sessionId,
-    appOrigin: deps.appOrigin,
-    redirectUri: deps.oauth.redirectUri,
-    scopes: deps.oauth.scopes,
-    returnPath: input.returnPath,
-    now,
-  });
-  await recordAudit(deps.db, {
-    userId: input.userId,
-    actor: "user",
-    action: "integration.connect_started",
-    metadata: {
-      provider: CANVAS_PROVIDER,
-      origin: deps.oauth.origin,
-      scopes: [...deps.oauth.scopes],
-    },
-    requestId: input.requestId,
-  });
-  return {
-    authorizationUrl: buildCanvasAuthorizationUrl({
-      config: deps.oauth,
-      state,
-      codeChallenge: codeChallengeS256(codeVerifier),
-    }),
-  };
-}
-
-export type CanvasCallbackFailure =
-  | "invalid_state"
-  | "state_mismatch"
-  | "state_expired"
-  | "denied"
-  | "provider_error"
-  | "invalid_request"
-  | "token_exchange_failed"
-  | "identity_missing"
-  | "different_account"
-  | "missing_refresh_token";
-
-export type CanvasCallbackResult =
-  | { ok: true; integrationId: string; jobId: string; returnPath: ReturnPath }
-  | { ok: false; reason: CanvasCallbackFailure; returnPath: ReturnPath };
-
-export async function completeCanvasConnection(
-  deps: CanvasConnectionDeps,
-  input: {
-    userId: string;
-    sessionId: string;
-    state: string | null;
-    code: string | null;
-    error: string | null;
-    requestId?: string;
-  },
-): Promise<CanvasCallbackResult> {
-  const now = deps.clock.now();
-  const fail = async (
-    reason: CanvasCallbackFailure,
-    returnPath: ReturnPath = "/onboarding",
-  ): Promise<CanvasCallbackResult> => {
+  const fail = async (reason: CanvasConnectFailure): Promise<CanvasConnectResult> => {
     await recordAudit(deps.db, {
       userId: input.userId,
       actor: "user",
       action: "integration.connect_failed",
-      metadata: { provider: CANVAS_PROVIDER, reason },
+      metadata: { provider: "canvas", reason },
       requestId: input.requestId,
     }).catch(() => undefined);
-    return { ok: false, reason, returnPath };
+    return { ok: false, reason };
   };
 
-  const consumed = await consumeOAuthTransaction(deps.db, deps.keyring, {
-    provider: CANVAS_PROVIDER,
-    state: input.state,
-    userId: input.userId,
-    sessionId: input.sessionId,
-    appOrigin: deps.appOrigin,
-    redirectUri: deps.oauth.redirectUri,
-    now,
-  });
-  if (!consumed.ok) return fail(consumed.reason, consumed.returnPath);
-  const returnPath = consumed.returnPath;
-  if (input.error)
-    return fail(input.error === "access_denied" ? "denied" : "provider_error", returnPath);
-  if (!input.code || input.code.length > 2048) return fail("invalid_request", returnPath);
-
-  let tokens;
+  let canvasUserId: string;
   try {
-    tokens = await exchangeCanvasCode({
-      fetch: deps.fetch,
-      config: deps.oauth,
-      code: input.code,
-      codeVerifier: consumed.codeVerifier,
-      now,
-    });
+    canvasUserId = canvasProfileSchema.parse(await deps.client.getProfile()).id;
   } catch (e) {
-    deps.logger?.warn("canvas.oauth.exchange_failed", {
-      code: e instanceof ProviderError ? e.code : "error",
+    deps.logger?.warn("canvas.connect.profile_failed", {
+      code: isProviderError(e) ? e.code : "invalid_response",
     });
-    return fail("token_exchange_failed", returnPath);
-  }
-  const discard = () =>
-    revokeCanvasToken({
-      fetch: deps.fetch,
-      origin: deps.oauth.origin,
-      accessToken: tokens.accessToken,
-    });
-  if (!tokens.canvasUserId || !/^\d{1,20}$/.test(tokens.canvasUserId)) {
-    await discard();
-    return fail("identity_missing", returnPath);
-  }
-  if (!tokens.refreshToken) {
-    await discard();
-    return fail("missing_refresh_token", returnPath);
-  }
-  const externalAccountId = `canvas:${deps.oauth.origin}:${tokens.canvasUserId}`;
-
-  class Abort extends Error {
-    constructor(readonly reason: CanvasCallbackFailure) {
-      super(reason);
+    if (isProviderError(e)) {
+      if (e.kind === "auth") return fail("token_rejected");
+      if (e.code === "canvas_url_policy" || e.code === "canvas_foreign_url_refused")
+        return fail("url_policy");
+      if (e.kind === "retryable") return fail("unreachable");
     }
+    return fail("unexpected_response");
   }
-  let integrationId: string;
-  try {
-    integrationId = await deps.db.$transaction(async (tx) => {
-      const other = await tx.integration.findFirst({
-        where: {
+  const externalAccountId = `canvas:${canvasUserId}`;
+
+  const integrationId = await deps.db.$transaction(async (tx) => {
+    const integration = await tx.integration.upsert({
+      where: {
+        userId_provider_externalAccountId: {
           userId: input.userId,
           provider: "canvas",
-          mode: "live",
-          status: { not: "disconnected" },
-          externalAccountId: { not: externalAccountId },
-        },
-        select: { id: true },
-      });
-      if (other) throw new Abort("different_account");
-      const integration = await tx.integration.upsert({
-        where: {
-          userId_provider_externalAccountId: {
-            userId: input.userId,
-            provider: "canvas",
-            externalAccountId,
-          },
-        },
-        create: {
-          userId: input.userId,
-          provider: "canvas",
-          mode: "live",
-          status: "active",
           externalAccountId,
-          baseUrl: deps.oauth.origin,
-          scopes: [...deps.oauth.scopes],
         },
-        update: {
-          mode: "live",
-          status: "active",
-          baseUrl: deps.oauth.origin,
-          scopes: [...deps.oauth.scopes],
-          connectedAt: now,
-          disconnectedAt: null,
-          lastErrorCode: null,
-          lastErrorAt: null,
-        },
-        select: { id: true },
-      });
-      await writeEnvelope(tx, deps.keyring, {
+      },
+      create: {
         userId: input.userId,
-        integrationId: integration.id,
-        payload: { accessToken: tokens.accessToken, refreshToken: tokens.refreshToken },
-        accessTokenExpiresAt: tokens.accessTokenExpiresAt,
-        grantedScopes: [...deps.oauth.scopes],
         provider: "canvas",
-      });
-      // Synthetic Canvas fixtures never mix with a real account.
-      const mocks = await tx.integration.findMany({
-        where: {
-          userId: input.userId,
-          provider: "canvas",
-          mode: "mock",
-          status: { not: "disconnected" },
-        },
-        select: { id: true },
-      });
-      for (const m of mocks) {
-        await tx.integration.update({
-          where: { id: m.id },
-          data: { status: "disconnected", disconnectedAt: now },
-        });
-        await cancelJobsForIntegration(tx, input.userId, m.id, now);
-        await tx.taskLink.deleteMany({
-          where: { userId: input.userId, assignment: { integrationId: m.id } },
-        });
-        await tx.assignment.deleteMany({ where: { userId: input.userId, integrationId: m.id } });
-        await tx.course.deleteMany({ where: { userId: input.userId, integrationId: m.id } });
-      }
-      await recordAudit(tx, {
-        userId: input.userId,
-        actor: "user",
-        action: "integration.connected",
-        targetType: "integration",
-        targetId: integration.id,
-        metadata: {
-          provider: "canvas",
-          mode: "live",
-          origin: deps.oauth.origin,
-          retiredMockIntegrations: mocks.length,
-        },
-        requestId: input.requestId,
-      });
-      return integration.id;
+        mode: "live",
+        status: "active",
+        externalAccountId,
+        baseUrl: deps.origin,
+        scopes: [],
+        config: { auth: "personal_token" },
+      },
+      update: {
+        mode: "live",
+        status: "active",
+        baseUrl: deps.origin,
+        scopes: [],
+        config: { auth: "personal_token" },
+        connectedAt: now,
+        disconnectedAt: null,
+        lastErrorCode: null,
+        lastErrorAt: null,
+      },
+      select: { id: true },
     });
-  } catch (e) {
-    if (e instanceof Abort) {
-      await discard();
-      return fail(e.reason, returnPath);
+    // A token is never stored; clear any credential left from an earlier OAuth build.
+    await tx.tokenEnvelope.deleteMany({
+      where: { userId: input.userId, integrationId: integration.id },
+    });
+    // Synthetic Canvas fixtures never mix with a real account.
+    const mocks = await tx.integration.findMany({
+      where: {
+        userId: input.userId,
+        provider: "canvas",
+        mode: "mock",
+        status: { not: "disconnected" },
+      },
+      select: { id: true },
+    });
+    for (const m of mocks) {
+      await tx.integration.update({
+        where: { id: m.id },
+        data: { status: "disconnected", disconnectedAt: now },
+      });
+      await cancelJobsForIntegration(tx, input.userId, m.id, now);
+      await tx.taskLink.deleteMany({
+        where: { userId: input.userId, assignment: { integrationId: m.id } },
+      });
+      await tx.coursePage.deleteMany({ where: { userId: input.userId, integrationId: m.id } });
+      await tx.calendarItem.deleteMany({ where: { userId: input.userId, integrationId: m.id } });
+      await tx.assignment.deleteMany({ where: { userId: input.userId, integrationId: m.id } });
+      await tx.course.deleteMany({ where: { userId: input.userId, integrationId: m.id } });
     }
-    throw e;
-  }
+    await recordAudit(tx, {
+      userId: input.userId,
+      actor: "user",
+      action: "integration.connected",
+      targetType: "integration",
+      targetId: integration.id,
+      metadata: {
+        provider: "canvas",
+        mode: "live",
+        auth: "personal_token",
+        origin: deps.origin,
+        retiredMockIntegrations: mocks.length,
+      },
+      requestId: input.requestId,
+    });
+    return integration.id;
+  });
 
   const job = await enqueueJob(deps.db, {
     userId: input.userId,
@@ -273,46 +154,5 @@ export async function completeCanvasConnection(
     payload: { integrationId, trigger: "initial" },
     runAt: now,
   });
-  return { ok: true, integrationId, jobId: job.id, returnPath };
-}
-
-export function createCanvasTokenProvider(
-  deps: TokenProviderDeps & { fetch: FetchLike; oauth: CanvasOAuthConfig },
-  integration: { id: string; userId: string },
-): AccessTokenProvider {
-  return createTokenProvider(deps, integration, "canvas", (refreshToken) =>
-    refreshCanvasToken({
-      fetch: deps.fetch,
-      config: deps.oauth,
-      refreshToken,
-      now: deps.clock.now(),
-    }),
-  );
-}
-
-/** Revoke a Canvas grant from a sealed envelope. Never throws; reports the real outcome. */
-export async function revokeCanvasEnvelope(input: {
-  keyring: Keyring;
-  fetch: FetchLike;
-  origin: string;
-  userId: string;
-  integrationId: string;
-  sealedPayload: string;
-}): Promise<"revoked" | "failed"> {
-  try {
-    const t = openTokens(
-      input.keyring,
-      input.userId,
-      input.integrationId,
-      input.sealedPayload,
-      "canvas",
-    );
-    return await revokeCanvasToken({
-      fetch: input.fetch,
-      origin: input.origin,
-      accessToken: t.accessToken,
-    });
-  } catch {
-    return "failed";
-  }
+  return { ok: true, integrationId, jobId: job.id };
 }

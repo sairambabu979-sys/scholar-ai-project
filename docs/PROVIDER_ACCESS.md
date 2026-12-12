@@ -1,29 +1,28 @@
 # Provider Access Checklist and Scope Inventory
 
-Status as of 2026-11-05. Update this file whenever a gate changes. Mock mode passing is **not**
+Status as of 2026-12-12 (plan v2: single student, local). Update this file whenever a gate changes. Mock mode passing is **not**
 evidence that any provider granted access.
 
 ## Gate status
 
-| #   | Prerequisite (SCHOLAR_AI_PLAN.md §3)                                    | Status                                                                                                                                                                                                     | Owner action needed                                                                                                                  |
-| --- | ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| 1   | Google Cloud project, Tasks API enabled, OAuth consent + redirects      | **In progress (owner)** — project `scholar-ai-dev` and its OAuth configuration created 2026-11-04 (seen in a screenshot); Tasks API enablement, test user, scopes and the OAuth client not yet confirmed   | Finish §0 of [GOOGLE_SMOKE_TEST.md](GOOGLE_SMOKE_TEST.md), then run the smoke test                                                   |
-| 2   | Canvas developer key, institution base URL, scoped endpoints, redirects | **Host known, key not established** — `https://northallegheny.instructure.com`; no developer key                                                                                                           | Ask the district's Canvas administrator for a scoped developer key (see the Canvas scope section). If they decline, ship manual mode |
-| 3   | AI API credential, model ID, spend limits                               | **Not started.** The app is ready for one (Phase 4): Claude adapter, default model `claude-opus-5-5`, `AI_DAILY_LIMIT_USD` enforced. Without a key, live mode reports AI as unavailable (no mock fallback) | Provision an Anthropic API key for the app (a Claude Code subscription is not one); choose the model and daily limit; recheck prices |
-| 4   | Node.js LTS, PostgreSQL, locked package versions                        | **Done**                                                                                                                                                                                                   | — (see [STACK.md](STACK.md))                                                                                                         |
-| 5   | Production URL, host, secret store, encrypted backups, worker model     | **Not started**                                                                                                                                                                                            | Decide in Phase 7; nothing is deployed without owner approval                                                                        |
+| #   | Prerequisite (SCHOLAR_AI_PLAN.md §3)                                | Status                                                                                                                                                                                                     | Owner action needed                                                                                                                  |
+| --- | ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| 1   | Google Cloud project, Tasks API enabled, OAuth consent + redirects  | **In progress (owner)** — project `scholar-ai-dev` and its OAuth configuration created 2026-11-04 (seen in a screenshot); Tasks API enablement, test user, scopes and the OAuth client not yet confirmed   | Finish §0 of [GOOGLE_SMOKE_TEST.md](GOOGLE_SMOKE_TEST.md), then run the smoke test                                                   |
+| 2   | Canvas base URL and the owner's personal access token               | **Host known, token not created** — `https://northallegheny.instructure.com`; school policy on student tokens unconfirmed                                                                                  | Confirm the school allows personal tokens; create one with an expiry date; put it in `.env.local` (see LOCAL_SETUP.md)               |
+| 3   | AI API credential, model ID, spend limits                           | **Not started.** The app is ready for one (Phase 4): Claude adapter, default model `claude-opus-5-5`, `AI_DAILY_LIMIT_USD` enforced. Without a key, live mode reports AI as unavailable (no mock fallback) | Provision an Anthropic API key for the app (a Claude Code subscription is not one); choose the model and daily limit; recheck prices |
+| 4   | Node.js LTS, PostgreSQL, locked package versions                    | **Done**                                                                                                                                                                                                   | — (see [STACK.md](STACK.md))                                                                                                         |
+| 5   | Production URL, host, secret store, encrypted backups, worker model | **Cut** (plan v2: runs on the owner's machine only)                                                                                                                                                        | —                                                                                                                                    |
 
-**Canvas availability (recorded explicitly, per the M0 gate):** _not established_.
+**Canvas availability:** _not established_.
 
 - **Institution host (provided by the owner, 2026-11-05):** `https://northallegheny.instructure.com`
-  (an Instructure-hosted Canvas instance; set as `CANVAS_BASE_URL` — origin only, without
-  `?login_success=1`). The hostname suggests a K-12 district.
-- **Developer key:** not requested yet. Only the district's Canvas administrator can create
-  one; a student login does not grant it. K-12 districts commonly restrict third-party
-  access to student data under district privacy agreements, so a refusal is a realistic
-  outcome. If refused, the product runs in manual mode (already implemented).
-- No request is ever made to this host without an approved key; the code path is exercised
-  only against synthetic data and a fake Canvas server.
+  (set as `CANVAS_BASE_URL` — origin only).
+- **Access method (plan v2):** the owner's personal access token, created in Canvas under
+  Account → Settings → Approved integrations. No developer key or administrator is involved.
+  The school may disable student token creation or forbid it by policy; the owner checks before
+  creating one. Without a token, manual assignment details are the fallback (already built).
+- No request has been made to this host; the code path is exercised only against synthetic
+  data and a fake Canvas server.
 
 ## Scope inventory
 
@@ -51,26 +50,29 @@ these scopes generally expire after ~7 days, so background sync would require re
 weekly until the app is verified/published. Recheck Google's current rules before relying on
 this.
 
-### Canvas (implemented in Phase 3; live gate blocked on the institution)
+### Canvas — personal access token (implemented in Phase 6; live check pending)
 
-Requested only when `CANVAS_ENABLED=true` with an approved `CANVAS_BASE_URL`. Defaults (override
-with `CANVAS_SCOPES` to match the developer key; config refuses anything but `url:GET|/api/v1/…`):
+A personal token carries the owner's full Canvas permissions, so read-only is enforced by
+Scholar AI's transport (`packages/integrations/src/canvas/read-only.ts`): any method other than
+`GET`, any request body, any host other than `CANVAS_BASE_URL`, any endpoint outside this list,
+and the parameters `_method`, `access_token` and `include[]=read_status` are refused before a
+request is sent. Redirects are refused; pagination links are re-checked before the token is
+attached; the origin's DNS answers are checked against private and metadata ranges.
 
-| Scope                                             | Used for                                                                                                                     |
-| ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `url:GET\|/api/v1/courses`                        | The student's active courses (`enrollment_type=student`)                                                                     |
-| `url:GET\|/api/v1/courses/:course_id/assignments` | Assignments with the student's effective dates; `include[]=submission` for their own submission state when the key allows it |
+| Endpoint (GET only)               | Used for                                                                |
+| --------------------------------- | ----------------------------------------------------------------------- |
+| `/api/v1/users/self`              | Verifying the token and identifying the owner's Canvas account          |
+| `/api/v1/courses`                 | The owner's active student courses                                      |
+| `/api/v1/courses/:id/assignments` | Assignments with effective dates; `include[]=submission` for own status |
+| `/api/v1/courses/:id/pages`       | Course pages (course material), `include[]=body`                        |
+| `/api/v1/calendar_events`         | Course calendar events in a −14/+180-day window (test dates)            |
 
-Never requested or called: any POST/PUT/DELETE API, submissions/quiz endpoints, grades,
-messaging, `include[]=read_status`. Token revocation uses `DELETE /login/oauth2/token` (OAuth
-endpoint, not an API scope). Redirect URI: `{APP_URL}/api/v1/integrations/canvas/callback`.
-
-What to ask the institution for: a developer key (API key, not LTI) with **Enforce scopes** on,
-the two GET scopes above, "Allow include parameters" if they will permit `include[]=submission`,
-and the redirect URI above. If they decline, the product runs in manual mode.
+The token is read from `.env.local` at request time. It is never stored in the database,
+logged, shown in the UI, put in a URL, or sent to the AI provider (tests scan every table and
+the logs for it). Disconnecting stops its use; only the owner can delete the token in Canvas.
 
 ## What mock mode is
 
 `INTEGRATIONS_MODE=mock` serves synthetic fixtures from `packages/testing`. Every page shows a
 "Mock mode" banner, mock integrations are stored with `mode = mock`, and the worker refuses to
-serve fixtures to a live integration or in live mode. Production startup refuses mock mode.
+serve fixtures to a live integration or in live mode. Production mode refuses mock mode.

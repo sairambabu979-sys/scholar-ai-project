@@ -104,14 +104,14 @@ These are gates the owner completes; local fixtures never count as passing them.
 - A personal token carries the owner's full Canvas permissions, including submitting work. So
   read-only is enforced **in code**, not by the token:
   - one Canvas client whose transport refuses every method except `GET` before any network I/O;
-  - an allowlist of the exact `GET` endpoint paths used (courses, assignments with the owner's
-    own submission, calendar events, pages, modules);
+  - an allowlist of the exact `GET` endpoint paths used (the owner's profile, courses,
+    assignments with the owner's own submission, calendar events, pages);
   - the guarded fetch from Phase 3: configured origin only, DNS checked against private and
     metadata ranges, no redirects, every pagination URL re-checked before the token is attached;
   - never `include[]=read_status` or any parameter that has side effects.
-- Course material in scope: assignment descriptions, course pages and module item titles
-  (Canvas HTML converted to restricted plain text), plus text the owner pastes. Canvas files
-  (PDF, Word) are **not** downloaded in this plan.
+- Course material in scope: assignment descriptions and course pages (Canvas HTML converted to
+  restricted plain text), plus text the owner pastes. Module item titles and Canvas files (PDF,
+  Word) are **not** read in this plan.
 
 ### AI provider
 

@@ -16,9 +16,10 @@ export function CanvasConnection(props: {
     props.state;
   const unavailable = (
     <p className="notice" data-testid="canvas-unavailable">
-      Canvas connection unavailable. Connecting Canvas requires your institution to approve a
-      developer key, and none is configured. You can still add assignment details by hand on any
-      task; Google Tasks and study features do not depend on Canvas.
+      Canvas isn&apos;t set up. To read your courses, add <code>CANVAS_BASE_URL</code> and your
+      personal <code>CANVAS_ACCESS_TOKEN</code> to <code>.env.local</code> (see docs/LOCAL_SETUP.md)
+      and restart. You can still add assignment details by hand on any task; Google Tasks does not
+      depend on Canvas.
     </p>
   );
 
@@ -41,12 +42,20 @@ export function CanvasConnection(props: {
           <strong>
             {activeCanvas.mode === "mock"
               ? "read synthetic courses (mock)"
-              : "read-only courses and assignments"}
+              : "read-only courses, assignments, pages and calendar"}
           </strong>
-          . {canvasCourseCount} course{canvasCourseCount === 1 ? "" : "s"} imported. Scholar AI
-          never submits work, opens quizzes or changes anything in Canvas.
+          . {canvasCourseCount} course{canvasCourseCount === 1 ? "" : "s"} imported. Scholar AI only
+          sends read (GET) requests: it never submits work, opens quizzes or changes anything in
+          Canvas.
         </p>
         {activeCanvas.status === "active" ? <SyncButton integrationId={activeCanvas.id} /> : null}
+        {activeCanvas.status === "needs_reconnect" && canvasAvailability === "live" ? (
+          <p className="small notice">
+            Canvas rejected your token. Create a new one in Canvas (Account → Settings → Approved
+            integrations), replace <code>CANVAS_ACCESS_TOKEN</code> in <code>.env.local</code>,
+            restart Scholar AI, then reconnect.
+          </p>
+        ) : null}
         {activeCanvas.status === "needs_reconnect" && canvasAvailability === "live" ? (
           <ConnectButton
             endpoint="/integrations/canvas/connect"
@@ -66,7 +75,7 @@ export function CanvasConnection(props: {
       <p className="small">
         {canvasAvailability === "mock"
           ? "Mock mode connects a labelled synthetic Canvas with invented courses. It never contacts Canvas."
-          : `Connects read-only to ${canvasOrigin}. Your school's sign-in page will ask you to authorize access to your courses and assignments.`}
+          : `Reads your courses, assignments, course pages and calendar from ${canvasOrigin} with the personal token in .env.local. Scholar AI only sends read (GET) requests and never stores the token.`}
       </p>
       <ConnectButton
         endpoint="/integrations/canvas/connect"
