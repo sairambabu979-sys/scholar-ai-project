@@ -270,10 +270,14 @@ Existing `/api/v1` routes stay. Added or changed:
 | PUT    | `/courses/:id/mode`            | Set `off`, `outline_only` or `drafts_on`; invalidates open requests |
 | PATCH  | `/me/preferences`              | Adds weekly study availability and the "No course" mode          |
 | GET    | `/tests/candidates`            | Suggested upcoming tests with their source; no AI call           |
+| GET    | `/tests`                       | Confirmed tests with their study packs                           |
 | POST   | `/tests`                       | Confirm a test (course, date or unknown, topics)                 |
+| GET    | `/tests/:id`                   | A test, its material options and study requests                  |
+| PATCH  | `/tests/:id`                   | Change title, date or topics; invalidates open study requests    |
 | POST   | `/proposals`                   | Actions per §7; `study.generate` takes a test and chosen material |
 | GET    | `/study-plans/:id`             | Pack, schedule and progress                                      |
 | POST   | `/study-plans/:id/attempts`    | Record a practice answer locally                                 |
+| POST   | `/study-plans/:id/schedule`    | Recompute the schedule (availability, test date); no AI call     |
 
 Removed: `/integrations/canvas/connect` and `/integrations/canvas/callback`.
 
@@ -289,10 +293,13 @@ SourceList: delivered as an AssistanceArtifact of kind `sources`: each item name
   source, why it is relevant and what to look for (cited in sourceRefs); gaps go in
   limitations. Only imported or pasted material; never invents a source.
 
-StudyPack: topics[], explanations[{ topic, contentMarkdown, sourceRefs[] }],
-  flashcards[{ front, back, sourceRef? }],
-  practiceQuestions[{ prompt, choices?, answer, explanation, sourceRefs[] }],
+StudyPack: title, topics[],
+  explanations[{ topic, contentMarkdown, generatedExamples[], sourceRefs[≥1] }],
+  flashcards[{ front, back, sourceRefs[≤1] }],
+  practiceQuestions[{ topic, prompt, choices[] (empty = free response), answer, explanation,
+    sourceRefs[] }],
   limitations[]
+  (a multiple-choice answer must be one of its choices; practice answers are stored locally)
 ```
 
 The schedule is computed by deterministic code from availability and the test date, not by the

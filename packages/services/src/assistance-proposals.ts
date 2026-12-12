@@ -58,9 +58,11 @@ import {
   type SourceContent,
   type SourceKindValue,
 } from "./assistance-sources.ts";
+import type { StudyPayload } from "./study.ts";
 
 /** v2 binds the course mode (plan v2). Open v1 proposals are invalidated, never executed. */
 export const PAYLOAD_VERSION = "proposal-payload.v2";
+export const STUDY_ACTION_LABEL = "Build a study pack for this test";
 
 const MAX_OUTPUT_TOKENS: Record<AssistanceAction, Record<"brief" | "standard", number>> = {
   "assignment.outline": { brief: 2_000, standard: 4_000 },
@@ -162,6 +164,11 @@ export async function createAssistanceProposal(
   input: CreateProposalInput,
 ): Promise<ServiceOutcome<ProposalView>> {
   if (!isAssistanceAction(input.action)) {
+    if (input.action === "study.generate")
+      return failOutcome(
+        "invalid_request",
+        "A study pack is requested for a confirmed test (testId), not for a task.",
+      );
     if (Object.hasOwn(RETIRED_ACTIONS, input.action))
       return failOutcome("invalid_request", RETIRED_ACTIONS[input.action]!);
     if (Object.hasOwn(DEFERRED_ACTIONS, input.action)) {
@@ -414,12 +421,13 @@ async function tasksWithOpenProposals(
   scope: { courseId: string } | { noCourse: true },
 ): Promise<string[]> {
   const rows = await tx.proposal.findMany({
-    where: { userId, status: { in: ["draft", "pending", "approved"] } },
+    where: { userId, status: { in: ["draft", "pending", "approved"] }, taskId: { not: null } },
     select: { taskId: true },
     distinct: ["taskId"],
   });
   const out: string[] = [];
-  for (const { taskId } of rows) {
+  for (const row of rows) {
+    const taskId = row.taskId!;
     const link = await tx.taskLink.findFirst({
       where: { userId, taskId },
       select: { assignmentId: true },
@@ -534,10 +542,12 @@ export const modeLabel = (mode: string) =>
 
 export interface ProposalView {
   id: string;
-  taskId: string;
+  /** Exactly one of taskId (assignment help) and testId (test prep) is set. */
+  taskId: string | null;
+  testId: string | null;
   lineageId: string;
   revision: number;
-  action: StoredAssistanceAction;
+  action: StoredAssistanceAction | "study.generate";
   actionLabel: string;
   status: ProposalStatusValue;
   statusReason: string | null;
@@ -549,8 +559,11 @@ export interface ProposalView {
   promptVersion: string;
   expiresAt: string;
   createdAt: string;
-  parameters: ProposalPayload["parameters"];
-  policy: ProposalPayload["policy"] & { constraintLabel: string; modeLabel: string };
+  parameters: { length: "brief" | "standard"; focus?: string | null };
+  /** The course mode that governed an assignment-help request; null for test prep. */
+  policy: (ProposalPayload["policy"] & { constraintLabel: string; modeLabel: string }) | null;
+  /** The confirmed test a study pack is for; null for assignment help. */
+  test: StudyPayload["test"] | null;
   expectedArtifact: { kind: string };
   effects: string[];
   sources: Array<{
@@ -578,12 +591,14 @@ export interface ProposalView {
     startedAt: string | null;
     finishedAt: string | null;
     artifactIds: string[];
+    studyPlanId: string | null;
   } | null;
 }
 
 const proposalViewSelect = {
   id: true,
   taskId: true,
+  testId: true,
   lineageId: true,
   revision: true,
   action: true,
@@ -622,6 +637,7 @@ const proposalViewSelect = {
       startedAt: true,
       finishedAt: true,
       artifacts: { select: { id: true } },
+      studyPlan: { select: { id: true } },
     },
   },
 } as const satisfies Prisma.ProposalSelect;
@@ -629,16 +645,21 @@ const proposalViewSelect = {
 type ProposalRow = Prisma.ProposalGetPayload<{ select: typeof proposalViewSelect }>;
 
 function toView(p: ProposalRow): ProposalView {
-  const payload = p.payload as unknown as ProposalPayload;
-  const action = actionFromDb(p.action as AssistanceActionDb);
+  const raw = p.payload as unknown as ProposalPayload | StudyPayload;
+  const study = raw.action === "study.generate" ? (raw as StudyPayload) : null;
+  const payload = raw as ProposalPayload;
+  const action: StoredAssistanceAction | "study.generate" = study
+    ? "study.generate"
+    : actionFromDb(p.action as AssistanceActionDb);
   const labels = new Map(payload.sources.map((s) => [s.snapshotId, s.label]));
   return {
     id: p.id,
     taskId: p.taskId,
+    testId: p.testId,
     lineageId: p.lineageId,
     revision: p.revision,
     action,
-    actionLabel: ACTION_LABEL[action],
+    actionLabel: action === "study.generate" ? STUDY_ACTION_LABEL : ACTION_LABEL[action],
     status: p.status,
     statusReason: p.statusReason,
     payloadHash: p.payloadHash,
@@ -649,17 +670,20 @@ function toView(p: ProposalRow): ProposalView {
     promptVersion: p.promptVersion,
     expiresAt: p.expiresAt.toISOString(),
     createdAt: p.createdAt.toISOString(),
-    parameters: payload.parameters,
-    policy: {
-      ...payload.policy,
-      scope: payload.policy.scope ?? "no_course",
-      courseId: payload.policy.courseId ?? null,
-      courseName: payload.policy.courseName ?? null,
-      constraintLabel: CONSTRAINT_LABEL[payload.policy.constraint],
-      modeLabel: modeLabel(payload.policy.mode),
-    },
-    expectedArtifact: payload.expectedArtifact,
-    effects: payload.effects,
+    parameters: raw.parameters,
+    policy: study
+      ? null
+      : {
+          ...payload.policy,
+          scope: payload.policy.scope ?? "no_course",
+          courseId: payload.policy.courseId ?? null,
+          courseName: payload.policy.courseName ?? null,
+          constraintLabel: CONSTRAINT_LABEL[payload.policy.constraint],
+          modeLabel: modeLabel(payload.policy.mode),
+        },
+    test: study ? study.test : null,
+    expectedArtifact: raw.expectedArtifact,
+    effects: raw.effects,
     sources: p.sources.map(({ snapshot: s }) => ({
       label: labels.get(s.id) ?? "?",
       snapshotId: s.id,
@@ -688,6 +712,7 @@ function toView(p: ProposalRow): ProposalView {
           startedAt: p.execution.startedAt?.toISOString() ?? null,
           finishedAt: p.execution.finishedAt?.toISOString() ?? null,
           artifactIds: p.execution.artifacts.map((a) => a.id),
+          studyPlanId: p.execution.studyPlan?.id ?? null,
         }
       : null,
   };

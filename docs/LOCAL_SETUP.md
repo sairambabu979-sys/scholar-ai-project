@@ -127,7 +127,22 @@ Scholar AI cannot read your course's AI policy. Choosing "drafts on" is your sta
 the course allows it, so check the syllabus first. Whatever the mode, an open quiz or test only
 gets a source list, never answers, and changing a mode cancels that course's open requests.
 
-## 6. Keep it safe
+## 6. Test prep
+
+1. In **Settings → Weekly study availability**, enter when you can study each day (for example
+   `18:00-20:00, 21:00-22:00`, in your timezone).
+2. Open **Test prep**. Scholar AI suggests tests from Canvas quizzes, Canvas calendar events and
+   Google tasks that mention a test, exam, quiz or midterm. Check the date before you confirm —
+   Google Tasks only gives a date, and a Canvas quiz's due time is used as its time. If you
+   don't know the date, say so: you still get a study pack, just no schedule.
+3. On the test's page, tick the course pages to study from (suggestions are pre-ticked) or paste
+   your notes, prepare the request, check exactly what will be sent and the cost ceiling, and
+   approve it.
+4. The study pack has explanations with quotes from your material, flashcards, a practice quiz
+   (practice questions, never the real test's), and a schedule that stops before the test. If
+   you change your availability or the test date, press **Recompute schedule**.
+
+## 7. Keep it safe
 
 - `.env.local` holds your secrets. It is git-ignored; never paste it anywhere.
 - Scholar AI only ever reads Google Tasks (`tasks.readonly`) and Canvas (`GET` only).

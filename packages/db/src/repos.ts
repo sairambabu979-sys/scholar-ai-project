@@ -30,6 +30,7 @@ export async function getProfile(db: Db, userId: string) {
       aiDataUseNoticeVersion: true,
       aiDailyLimitUsd: true,
       noCourseMode: true,
+      studyAvailability: true,
     },
   });
   return { ...user, timezone: user.timezone ?? "UTC", preference };
@@ -44,6 +45,8 @@ export async function updatePreferences(
     onboardingCompleted?: boolean;
     /** Student's own rolling-24h AI spend limit; null clears it (deployment limit applies). */
     aiDailyLimitUsd?: number | null;
+    /** Validated weekly availability (domain `parseAvailability`), stored as JSON. */
+    studyAvailability?: Record<string, Array<{ start: string; end: string }>>;
   },
   requestId?: string,
 ) {
@@ -57,6 +60,8 @@ export async function updatePreferences(
     if (input.aiDailyLimitUsd !== undefined)
       data.aiDailyLimitUsd =
         input.aiDailyLimitUsd === null ? null : input.aiDailyLimitUsd.toFixed(2);
+    if (input.studyAvailability !== undefined)
+      data.studyAvailability = input.studyAvailability as Prisma.InputJsonValue;
     await tx.preference.upsert({
       where: { userId },
       create: { userId, ...data } as Prisma.PreferenceUncheckedCreateInput,

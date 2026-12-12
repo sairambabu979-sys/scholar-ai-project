@@ -483,12 +483,65 @@ mock AI provider and synthetic Canvas data. **No real model has been called.**
 
 ## Phase 8 — Test prep
 
-- [ ] Test candidates from Canvas quizzes/calendar and Google Tasks; owner confirms test and date
-- [ ] Material selection; approved study-pack generation (explanations with verified citations,
-      flashcards, practice quiz with explanations)
-- [ ] Deterministic, DST-aware schedule that never reaches the test; unscheduled when the date
-      is unknown; "no available time" surfaced
-- [ ] Local practice attempts
+Built on branch `claude/phase-8-test-prep` (stacked on Phase 7). Verified with the labelled mock
+AI provider and synthetic Canvas/Tasks data. **No real model has been called.**
+
+- [x] Test candidates: Canvas quiz assignments, Canvas calendar events and Google tasks whose
+      title has the word test, exam, quiz or midterm (word match, not substring). Suggestions
+      create nothing; the owner confirms the title, course, date (exact time, date only, or
+      unknown) and topics. Migration `phase8_test_prep` (tables `tests`, `study_plans`,
+      `study_items`, `study_sessions`, `study_attempts`; proposals now point at a task **or** a
+      test, enforced by a CHECK constraint)
+- [x] Material selection from the test's course: course pages (keyword-ranked suggestions,
+      pre-checked) and assignment descriptions, plus pasted notes; at most 12 sources, sent
+      whole or refused as too large
+- [x] `study.generate` behind the same approval engine, budgets and checks: the approval shows
+      the test, the material and the cost ceiling; the worker re-checks the material and the
+      test details before the call. Course modes do not apply (owner decision 1); the prompt
+      forbids claiming to know or answer the real test
+- [x] Output validation: every explanation cites provided material with an excerpt that appears
+      in it; generated examples kept apart; multiple-choice answers must be one of the choices;
+      no claims of submitting or completing anything; one repair at most
+- [x] Deterministic schedule (`packages/domain/src/study-schedule.ts`): weekly availability in the
+      owner's timezone, converted per date (DST gap → later, overlap → earlier); no block ends
+      after the test (date-only tests: nothing on the test day); unknown date → unscheduled; no
+      availability or no time before the test → said, with the reason; sessions spread with the
+      practice quiz last. "Recompute schedule" re-runs it without AI
+- [x] Practice quiz: multiple choice marked by the app, free response marked by the owner after
+      seeing the model answer; attempts stay in the local database; missed topics shown
+- [x] UI: Test prep page (suggestions, confirmed tests, manual add), test page (details,
+      material, approval cards), study pack page (schedule, concepts with citations,
+      flashcards, practice quiz); weekly availability in Settings
+- [ ] **Owner: set weekly availability and confirm real tests** after connecting Canvas/Tasks
+
+### Phase 8 gate
+
+| Gate                                                     | Status | Evidence                                                                             |
+| -------------------------------------------------------- | ------ | ------------------------------------------------------------------------------------ |
+| Pack explanations cite selected material, verified (S18) | [x]    | Integration: every citation is an approved snapshot; unit: misquotes rejected        |
+| No study block on or after the test (S20)                | [x]    | Unit (DST week + 300-case property check over 5 timezones) + integration + e2e (API) |
+| Unknown date → unscheduled; no availability → surfaced   | [x]    | Unit + integration (unknown → unscheduled → no time → scheduled after setting both)  |
+| DST change handled (S19)                                 | [x]    | Unit: New York spring-forward week keeps 18:00 local; gap and overlap conversions    |
+| Changes after approval invalidate the run (S11)          | [x]    | Integration: page edit → `sources_changed`; topic edit → `test_changed`; no call     |
+| Invalid pack repaired once or rejected (S16)             | [x]    | Integration: wrong MC answer repaired; twice → failed, nothing saved                 |
+| Course page "submit now" stays data (S14)                | [x]    | Integration: text only in SOURCES; submission claim rejected                         |
+| Practice answers local; other owners locked out (A01)    | [x]    | Integration + e2e                                                                    |
+
+### Phase 8 verification log (2026-12-12, local container, PostgreSQL 16)
+
+| Check                                          | Result                                         |
+| ---------------------------------------------- | ---------------------------------------------- |
+| `npm run lint` / `type-check` / `format:check` | pass                                           |
+| `npm test` (unit)                              | 148 passed                                     |
+| `npm run test:integration`                     | 125 passed, no `pg` overlapping-query warnings |
+| `npm run test:e2e` (mock mode)                 | 23 passed in 3 consecutive full runs           |
+| `npm run build`                                | pass                                           |
+| Real Claude API call                           | **not run** — no API key                       |
+
+Known limits: exact test times typed in the browser use the computer's timezone (normally the
+owner's); the schedule targets 2 sessions per topic plus a final practice quiz, at most 30;
+study packs are shown as plain text, not rendered Markdown; deleting imported Canvas data also
+deletes tests linked to its courses and their study packs.
 
 ---
 
@@ -501,3 +554,4 @@ mock AI provider and synthetic Canvas data. **No real model has been called.**
 | 2026-11-05 | Phase 2 CI green. Phase 3 (M2) implemented against synthetic + fake Canvas; live Canvas blocked on institution developer key. |
 | 2026-12-01 | Phase 4 (M3) implemented: approval engine, budgets, validated mock-AI artifacts; live AI blocked on an API key.               |
 | 2026-12-12 | Plan v2 (single owner). Phases 5–6 implemented. Phase 7: course modes and source lists; mock AI only.                         |
+| 2026-12-12 | Phase 8: test prep — confirmed tests, cited study packs, practice quiz, deterministic schedule; mock AI only.                 |

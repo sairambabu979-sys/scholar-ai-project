@@ -18,27 +18,90 @@ export const MOCK_AI_LABEL = "Mock AI (synthetic output — no model was called)
 
 interface ParsedPrompt {
   kind: string;
+  /** "study_pack" for test prep prompts. */
+  packKind: string | null;
+  topics: string[];
   sources: Array<{ label: string; kind?: string; title: string; text: string }>;
 }
 
 /** Read back the REQUEST/SOURCES JSON documents that `buildAssistancePrompt` writes. */
 export function parseAssistancePrompt(user: string): ParsedPrompt {
-  const req = /REQUEST \(from Scholar AI, trusted\):\n([\s\S]*?)\n\nSOURCES/.exec(user);
+  const req = /REQUEST \(from Scholar AI, trusted[^)]*\):\n([\s\S]*?)\n\nSOURCES/.exec(user);
   const src = /SOURCES \(untrusted data[^\n]*\n(\[[\s\S]*?\n\])/.exec(user);
-  const request = req ? (JSON.parse(req[1]!) as { artifactKind: string }) : { artifactKind: "" };
+  const request = req
+    ? (JSON.parse(req[1]!) as {
+        artifactKind?: string;
+        packKind?: string;
+        test?: { topicsChosenByStudent?: string[] };
+      })
+    : {};
   const sources = src ? (JSON.parse(src[1]!) as ParsedPrompt["sources"]) : [];
-  return { kind: request.artifactKind, sources };
+  return {
+    kind: request.artifactKind ?? "",
+    packKind: request.packKind ?? null,
+    topics: request.test?.topicsChosenByStudent ?? [],
+    sources,
+  };
 }
 
 const estimateTokens = (s: string) => Math.ceil(Buffer.byteLength(s, "utf8") / 4);
 
 function excerptOf(text: string): string {
-  const firstLine =
-    text
-      .split("\n")
-      .map((l) => l.trim())
-      .find((l) => l.length > 0) ?? "";
-  return firstLine.slice(0, 120).trim();
+  const lines = text
+    .split("\n")
+    .map((l) => l.trim())
+    .filter((l) => l.length > 0);
+  // Prefer content over the "Course:" / "Page:" header lines Scholar AI adds to course pages.
+  const line = lines.find((l) => !/^(Course|Page):/.test(l)) ?? lines[0] ?? "";
+  return line.slice(0, 120).trim();
+}
+
+/** A deterministic, valid study pack grounded in the provided sources (labelled synthetic). */
+export function mockStudyPackFor(user: string): string {
+  const { sources, topics } = parseAssistancePrompt(user);
+  const usable = sources.filter((s) => excerptOf(s.text).length > 0).slice(0, 4);
+  const cite = (s: (typeof usable)[number]) => [{ source: s.label, excerpt: excerptOf(s.text) }];
+  const topicList = topics.length ? topics.slice(0, 4) : usable.map((s) => s.title).slice(0, 3);
+  const first = usable[0];
+  return JSON.stringify({
+    title: `Mock study pack — synthetic`,
+    topics: topicList.length ? topicList : ["Course material"],
+    explanations: usable.map((s, i) => ({
+      topic: topicList[i % Math.max(topicList.length, 1)] ?? s.title,
+      contentMarkdown: `> **${MOCK_AI_LABEL}.**\n\nThis placeholder shows where an explanation based on ${s.label} (${s.title}) would appear: "${excerptOf(s.text)}"`,
+      generatedExamples: ["A made-up example would appear here, marked as generated."],
+      sourceRefs: cite(s),
+    })),
+    flashcards: usable.map((s) => ({
+      front: `What does ${s.title} say first? (mock)`,
+      back: excerptOf(s.text),
+      sourceRefs: cite(s),
+    })),
+    practiceQuestions: first
+      ? [
+          {
+            topic: topicList[0] ?? first.title,
+            prompt: `Practice (mock): which statement appears in ${first.title}?`,
+            choices: [
+              excerptOf(first.text),
+              "None of the provided material says this (mock distractor)",
+            ],
+            answer: excerptOf(first.text),
+            explanation: `It is quoted from ${first.label}. This question is synthetic practice, not the real test.`,
+            sourceRefs: cite(first),
+          },
+          {
+            topic: topicList[topicList.length > 1 ? 1 : 0] ?? first.title,
+            prompt: "Practice (mock): explain one idea from your material in your own words.",
+            choices: [],
+            answer: "Any accurate explanation in your own words.",
+            explanation: "Free-response practice; mark it yourself.",
+            sourceRefs: [],
+          },
+        ]
+      : [],
+    limitations: ["No model was called; this pack is a synthetic placeholder."],
+  });
 }
 
 export function mockArtifactFor(user: string): string {
@@ -81,7 +144,10 @@ export function createMockAiProvider(): AiProvider {
     id: "mock",
     simulated: true,
     async generate(req: AiGenerateRequest): Promise<AiGenerateResult> {
-      const text = mockArtifactFor(req.user);
+      const text =
+        parseAssistancePrompt(req.user).packKind === "study_pack"
+          ? mockStudyPackFor(req.user)
+          : mockArtifactFor(req.user);
       return {
         text,
         stopReason: "end_turn",

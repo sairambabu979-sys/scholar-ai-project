@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { setSelectedLists, updatePreferences } from "@scholar/db";
 import { isValidTimeZone, systemClock } from "@scholar/domain";
-import { COURSE_MODES } from "@scholar/domain";
+import { COURSE_MODES, WEEKDAYS, parseAvailability } from "@scholar/domain";
 import { setAiConsent, setNoCourseMode } from "@scholar/services";
 import { apiRoute, ApiError, jsonData, notFound, readJson } from "@/lib/api";
 import { db } from "@/lib/db";
@@ -21,6 +21,13 @@ const body = z
     aiDailyLimitUsd: z.number().min(0).max(1000).nullable().optional(),
     /** AI mode for tasks not linked to a Canvas course; open requests for them are invalidated. */
     noCourseMode: z.enum(COURSE_MODES as [string, ...string[]]).optional(),
+    /** Weekly study availability in the owner's timezone: {mon: [{start, end}], …}. */
+    studyAvailability: z
+      .record(
+        z.enum(WEEKDAYS),
+        z.array(z.object({ start: z.string().max(5), end: z.string().max(5) }).strict()).max(8),
+      )
+      .optional(),
   })
   .strict();
 
@@ -47,6 +54,11 @@ export const PATCH = apiRoute({ mutation: true }, async ({ req, user, requestId 
       requestId,
     });
   }
+  if (input.studyAvailability !== undefined) {
+    const parsed = parseAvailability(input.studyAvailability);
+    if (!parsed.ok) throw new ApiError("invalid_request", parsed.problems.join(" "));
+    await updatePreferences(db(), user.id, { studyAvailability: parsed.availability }, requestId);
+  }
   if (input.noCourseMode !== undefined) {
     const r = await setNoCourseMode(db(), {
       userId: user.id,
@@ -60,6 +72,7 @@ export const PATCH = apiRoute({ mutation: true }, async ({ req, user, requestId 
     selectedLists: _ignored,
     aiDataUseConsent: _consent,
     noCourseMode: _mode,
+    studyAvailability: _availability,
     ...prefs
   } = input;
   if (Object.keys(prefs).length > 0) await updatePreferences(db(), user.id, prefs, requestId);

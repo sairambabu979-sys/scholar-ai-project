@@ -45,7 +45,7 @@ export default defineConfig({
       name: "chromium",
       use: { ...devices["Desktop Chrome"] },
       dependencies: ["setup"],
-      testIgnore: /(responsive|canvas|assistance)\.spec\.ts/,
+      testIgnore: /(responsive|canvas|assistance|study)\.spec\.ts/,
     },
     {
       // Runs after the main journeys, as the student who has already imported tasks.
@@ -60,6 +60,13 @@ export default defineConfig({
       use: { ...devices["Desktop Chrome"] },
       dependencies: ["canvas"],
       testMatch: /assistance\.spec\.ts/,
+    },
+    {
+      // Test prep, after the assistance journey (AI data-use permission already given).
+      name: "study",
+      use: { ...devices["Desktop Chrome"] },
+      dependencies: ["assistance"],
+      testMatch: /study\.spec\.ts/,
     },
     {
       name: "mobile",

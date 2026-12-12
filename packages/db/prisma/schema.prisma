@@ -1,4 +1,4 @@
-// Scholar AI database schema (Phases 1–7).
+// Scholar AI database schema (Phases 1–8).
 //
 // Conventions (SCHOLAR_AI_PLAN.md §7):
 //  - UUID internal identifiers; provider identifiers stay strings.
@@ -41,6 +41,7 @@ model User {
   oauthStates  OAuthState[]
   snapshots    SourceSnapshot[]
   aiUsage      AiUsage[]
+  tests        UpcomingTest[]
   idempotency  IdempotencyKey[]
 
   @@map("users")
@@ -370,6 +371,7 @@ model Course {
   pages         CoursePage[]
   calendarItems CalendarItem[]
   aiMode        CourseAiMode?
+  tests         UpcomingTest[]
 
   @@unique([integrationId, externalId])
   @@unique([userId, id])
@@ -618,6 +620,7 @@ enum ProposalAction {
   assignment_draft   @map("assignment.draft")
   assignment_review  @map("assignment.review")
   assignment_sources @map("assignment.sources")
+  study_generate     @map("study.generate")
 }
 
 enum ProposalStatus {
@@ -637,7 +640,9 @@ enum ProposalStatus {
 model Proposal {
   id              String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   userId          String         @map("user_id") @db.Uuid
-  taskId          String         @map("task_id") @db.Uuid
+  /// Exactly one of task (assignment help) or test (test prep); a CHECK constraint enforces it.
+  taskId          String?        @map("task_id") @db.Uuid
+  testId          String?        @map("test_id") @db.Uuid
   /// First revision's id; all revisions of one request share it.
   lineageId       String         @map("lineage_id") @db.Uuid
   revision        Int
@@ -657,7 +662,8 @@ model Proposal {
   createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  task      Task             @relation(fields: [userId, taskId], references: [userId, id], onDelete: Cascade)
+  task      Task?            @relation(fields: [userId, taskId], references: [userId, id], onDelete: Cascade)
+  test      UpcomingTest?    @relation(fields: [userId, testId], references: [userId, id], onDelete: Cascade)
   sources   ProposalSource[]
   approval  Approval?
   execution Execution?
@@ -665,6 +671,7 @@ model Proposal {
   @@unique([userId, id])
   @@unique([lineageId, revision])
   @@index([userId, taskId, createdAt])
+  @@index([userId, testId, createdAt])
   @@index([status, expiresAt])
   @@map("proposals")
 }
@@ -750,6 +757,7 @@ model Execution {
   approval  Approval   @relation(fields: [userId, approvalId], references: [userId, id], onDelete: Cascade)
   usage     AiUsage?
   artifacts Artifact[]
+  studyPlan StudyPlan?
 
   @@unique([userId, id])
   @@unique([userId, executionKey])
@@ -931,4 +939,155 @@ model AuditEvent {
 
   @@index([userId, createdAt])
   @@map("audit_events")
+}
+
+// ---------------------------------------------------------------------------------------
+// Test prep (plan v2 §4.5, Phase 8). Detection only suggests a test; a row here exists only
+// once the owner confirmed it. Study packs are generated behind the same approvals; the
+// schedule is computed by deterministic code, never by the model.
+// ---------------------------------------------------------------------------------------
+
+enum TestSource {
+  canvas_quiz
+  calendar_event
+  google_task
+  manual
+}
+
+/// A test the owner confirmed: course (optional), date (exact time, date only, or unknown).
+model UpcomingTest {
+  id        String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String     @map("user_id") @db.Uuid
+  courseId  String?    @map("course_id") @db.Uuid
+  title     String
+  source    TestSource
+  /// Owned record the suggestion came from (assignment, calendar item or task); provenance only.
+  sourceId  String?    @map("source_id") @db.Uuid
+  /// Exact start, when known.
+  startsAt  DateTime?  @map("starts_at") @db.Timestamptz(3)
+  /// The calendar date when only the date is known. Both null: the date is unknown.
+  testDate  DateTime?  @map("test_date") @db.Date
+  topics    String[]   @default([])
+  createdAt DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course    Course?     @relation(fields: [userId, courseId], references: [userId, id], onDelete: Cascade)
+  proposals Proposal[]
+  plans     StudyPlan[]
+
+  @@unique([userId, id])
+  @@unique([userId, source, sourceId])
+  @@index([userId, createdAt])
+  @@map("tests")
+}
+
+enum StudyScheduleStatus {
+  scheduled
+  /// No test date: nothing can be scheduled.
+  unscheduled
+  /// A date, but no available time before it (or no availability set).
+  no_time
+}
+
+/// One generated study pack (versioned per test) with its computed schedule.
+model StudyPlan {
+  id             String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId         String              @map("user_id") @db.Uuid
+  testId         String              @map("test_id") @db.Uuid
+  version        Int
+  title          String
+  topics         String[]            @default([])
+  limitations    String[]            @default([])
+  scheduleStatus StudyScheduleStatus @map("schedule_status")
+  /// Plain-language reason when the schedule is empty or shorter than planned.
+  scheduleNote   String?             @map("schedule_note")
+  /// The instant no study block may reach (test start, or the start of the test day).
+  scheduleLimit  DateTime?           @map("schedule_limit") @db.Timestamptz(3)
+  scheduledAt    DateTime            @map("scheduled_at") @db.Timestamptz(3)
+  simulated      Boolean
+  model          String
+  promptVersion  String              @map("prompt_version")
+  /// Proposal id, repair flag and schema version.
+  details        Json                @default("{}")
+  executionId    String?             @map("execution_id") @db.Uuid
+  createdAt      DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  test      UpcomingTest   @relation(fields: [userId, testId], references: [userId, id], onDelete: Cascade)
+  execution Execution?     @relation(fields: [userId, executionId], references: [userId, id], onDelete: NoAction)
+  items     StudyItem[]
+  sessions  StudySession[]
+  attempts  StudyAttempt[]
+
+  @@unique([userId, id])
+  @@unique([testId, version])
+  @@unique([userId, executionId])
+  @@index([userId, testId, createdAt])
+  @@map("study_plans")
+}
+
+enum StudyItemKind {
+  explanation
+  flashcard
+  practice_question
+}
+
+/// An explanation, flashcard or practice question; citations point at source snapshots.
+model StudyItem {
+  id         String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId     String        @map("user_id") @db.Uuid
+  planId     String        @map("plan_id") @db.Uuid
+  kind       StudyItemKind
+  position   Int
+  topic      String?
+  /// explanation: {contentMarkdown, generatedExamples}; flashcard: {front, back};
+  /// practice_question: {prompt, choices, answer, explanation}.
+  content    Json
+  /// [{snapshotId, label, excerpt}]: every excerpt was verified against its snapshot.
+  sourceRefs Json          @default("[]") @map("source_refs")
+  createdAt  DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  plan     StudyPlan      @relation(fields: [userId, planId], references: [userId, id], onDelete: Cascade)
+  attempts StudyAttempt[]
+
+  @@unique([userId, id])
+  @@unique([planId, kind, position])
+  @@map("study_items")
+}
+
+/// A scheduled study block (computed locally; never later than the plan's schedule limit).
+model StudySession {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  planId    String   @map("plan_id") @db.Uuid
+  position  Int
+  startsAt  DateTime @map("starts_at") @db.Timestamptz(3)
+  endsAt    DateTime @map("ends_at") @db.Timestamptz(3)
+  focus     String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  plan StudyPlan @relation(fields: [userId, planId], references: [userId, id], onDelete: Cascade)
+
+  @@unique([userId, id])
+  @@unique([planId, position])
+  @@map("study_sessions")
+}
+
+/// A practice answer, kept locally. Never sent anywhere.
+model StudyAttempt {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  planId    String   @map("plan_id") @db.Uuid
+  itemId    String   @map("item_id") @db.Uuid
+  answer    String
+  /// Computed for multiple choice; the owner's own mark for free-response questions.
+  correct   Boolean
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  plan StudyPlan @relation(fields: [userId, planId], references: [userId, id], onDelete: Cascade)
+  item StudyItem @relation(fields: [userId, itemId], references: [userId, id], onDelete: Cascade)
+
+  @@unique([userId, id])
+  @@index([userId, planId, createdAt])
+  @@map("study_attempts")
 }

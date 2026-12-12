@@ -216,7 +216,7 @@ async function loadModeState(
   };
 }
 
-function coursePageContent(p: {
+export function coursePageContent(p: {
   id: string;
   title: string;
   bodyText: string;
