@@ -380,15 +380,13 @@ build a cited study pack and schedule for a real upcoming test — with no write
 Canvas, no AI call without approval, no money spent without an API key and approval, and no
 credential leaving the machine except to the provider it belongs to.
 
-## 14. Open questions for the owner
+## 14. Owner decisions (December 12, 2026)
 
-1. **"Off" and test prep.** Plan default: "off" blocks assignment help only; test prep for that
-   course still works. Should "off" block test prep too?
-2. **"Explain the concepts" for assignments.** Phase 4 built it; this scope lists outline,
-   source list and feedback. Plan default: drop it from assignment help (test prep explains
-   concepts). Keep it under "outline only"?
-3. **Canvas files.** Plan default: no PDF/Word downloads; course pages, assignment descriptions
-   and pasted text only. Adding files means downloading and extracting documents locally.
-4. **Open-quiz rule.** Plan default: kept, and no mode overrides it.
-5. **School policy.** Confirm the school allows students to create personal Canvas access
-   tokens for their own use.
+1. **"Off" and test prep:** "off" blocks assignment help only; test prep for that course still
+   works.
+2. **"Explain the concepts":** removed from assignment help; test prep explains concepts.
+3. **Canvas files:** not downloaded. Course material is course pages, assignment descriptions
+   and pasted text.
+4. **Open-quiz rule:** kept; no course mode overrides it.
+5. **School policy on personal Canvas tokens:** still to be confirmed by the owner before the
+   Phase 6 smoke test. Development uses the fake Canvas until then.
