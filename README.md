@@ -1,8 +1,11 @@
 # Scholar AI
 
-An approval-first academic assistant: Google Tasks is the source of academic work, Canvas
-(when an institution permits it) supplies assignment context, and every AI action or external
-change requires the student's explicit approval.
+A personal, approval-first study assistant for one student, running on their own computer.
+It reads Google Tasks and Canvas (read-only), helps with assignments only after the student
+approves each request, and builds test-prep study packs. It never writes to Canvas or Google
+Tasks.
+
+**Set it up:** [`docs/LOCAL_SETUP.md`](docs/LOCAL_SETUP.md) — then run `npm run doctor`.
 
 **Source of truth:** [`SCHOLAR_AI_PLAN.md`](SCHOLAR_AI_PLAN.md).
 **Progress and gates:** [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md).
@@ -35,7 +38,12 @@ approve. Approval is single-use and expires; the worker re-checks everything bef
 model, validates the output against your sources, and saves a versioned result you can edit,
 mark reviewed, or download as Markdown. Nothing is ever submitted to Canvas.
 
-Not built yet (and never faked): study tools, task completion, export/deletion, deployment. See
+**Phase 5 (your real Google Tasks)** — single-owner sign-in (only the address in
+`AUTH_ALLOWED_EMAILS` can sign in), the web server bound to your machine, `npm run doctor`, and a
+setup guide. Verified in tests; the real-account check is yours to run
+([`docs/GOOGLE_SMOKE_TEST.md`](docs/GOOGLE_SMOKE_TEST.md)).
+
+Coming next (plan v2): Canvas with your personal token, per-course AI modes, test prep. See
 [`docs/PROVIDER_ACCESS.md`](docs/PROVIDER_ACCESS.md) for the external prerequisites.
 
 ## Quick start (local, mock mode)

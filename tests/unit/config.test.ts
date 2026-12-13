@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { ConfigError, DEFAULT_DEMO_PASSWORD, parseEnv } from "@scholar/config";
+import {
+  ConfigError,
+  DEFAULT_DEMO_PASSWORD,
+  isAllowedSignInEmail,
+  isLoopbackHost,
+  parseEnv,
+} from "@scholar/config";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { parse } from "dotenv";
@@ -77,7 +83,7 @@ describe("environment validation", () => {
     expect(
       issuesOf({
         ...prodBase,
-        DATABASE_URL: "postgresql://scholar:local-development-only@localhost/scholar",
+        DATABASE_URL: "postgresql://scholar:local-development-only@db.internal/scholar",
       }).join(),
     ).toMatch(/local development credential/);
     expect(issuesOf({ ...prodBase, APP_URL: "http://scholar.app.example" }).join()).toMatch(
@@ -127,6 +133,7 @@ describe("environment validation", () => {
       INTEGRATIONS_MODE: "live",
       GOOGLE_CLIENT_ID: "id",
       GOOGLE_CLIENT_SECRET: "secret",
+      AUTH_ALLOWED_EMAILS: "owner@example.test",
     };
     expect(issuesOf({ ...live, GOOGLE_TASKS_REDIRECT_URI: "" }).join()).toMatch(
       /GOOGLE_TASKS_REDIRECT_URI/,
@@ -163,5 +170,61 @@ describe("environment validation", () => {
 
   it("live mode requires Google sign-in credentials", () => {
     expect(issuesOf({ ...template, INTEGRATIONS_MODE: "live" }).join()).toMatch(/GOOGLE_CLIENT_ID/);
+  });
+
+  it("live mode allows exactly one owner email to sign in", () => {
+    const live = {
+      ...template,
+      INTEGRATIONS_MODE: "live",
+      GOOGLE_CLIENT_ID: "id",
+      GOOGLE_CLIENT_SECRET: "secret",
+      TOKEN_ENCRYPTION_KEY_BASE64: Buffer.alloc(32, 1).toString("base64"),
+    };
+    expect(issuesOf({ ...live, AUTH_ALLOWED_EMAILS: "" }).join()).toMatch(/exactly one email/);
+    expect(
+      issuesOf({ ...live, AUTH_ALLOWED_EMAILS: "a@example.test,b@example.test" }).join(),
+    ).toMatch(/exactly one email/);
+    expect(issuesOf({ ...live, AUTH_ALLOWED_EMAILS: "not-an-email" }).join()).toMatch(
+      /email addresses/,
+    );
+    expect(issuesOf({ ...live, AUTH_ALLOWED_EMAILS: " Owner@Example.test " })).toEqual([]);
+    expect(
+      parseEnv({ ...live, AUTH_ALLOWED_EMAILS: " Owner@Example.test " }).env.authAllowedEmails,
+    ).toEqual(["owner@example.test"]);
+  });
+
+  it("allows a local production build only on loopback addresses", () => {
+    const local = {
+      ...prodBase,
+      APP_URL: "http://localhost:3000",
+      DATABASE_URL: "postgresql://scholar:local-development-only@localhost:5432/scholar",
+      GOOGLE_AUTH_REDIRECT_URI: "http://localhost:3000/api/auth/callback/google",
+      GOOGLE_TASKS_REDIRECT_URI: "http://localhost:3000/api/v1/integrations/google/callback",
+      CANVAS_REDIRECT_URI: "http://localhost:3000/api/v1/integrations/canvas/callback",
+    };
+    expect(issuesOf(local)).toEqual([]);
+    expect(issuesOf({ ...local, APP_URL: "http://127.0.0.1:3000" }).join()).toMatch(
+      /APP_URL origin/,
+    );
+    expect(issuesOf({ ...prodBase, APP_URL: "http://192.168.1.20:3000" }).join()).toMatch(/https/);
+    expect(parseEnv(local).warnings.some((w) => w.includes("loopback"))).toBe(false);
+    expect(parseEnv(prodBase).warnings.some((w) => w.includes("loopback"))).toBe(true);
+  });
+});
+
+describe("single-owner sign-in", () => {
+  it("matches the allowed address case-insensitively and nothing else", () => {
+    expect(isAllowedSignInEmail(["owner@example.test"], "Owner@Example.test")).toBe(true);
+    expect(isAllowedSignInEmail(["owner@example.test"], "someone@example.test")).toBe(false);
+    expect(isAllowedSignInEmail(["owner@example.test"], "")).toBe(false);
+    // Empty only in mock mode, where demo accounts are the only sign-in.
+    expect(isAllowedSignInEmail([], "anyone@example.test")).toBe(true);
+  });
+
+  it("recognises loopback hosts", () => {
+    for (const h of ["localhost", "127.0.0.1", "127.1.2.3", "[::1]", "::1", "LOCALHOST"])
+      expect(isLoopbackHost(h), h).toBe(true);
+    for (const h of ["192.168.0.2", "10.0.0.1", "example.com", "localhost.example.com", "0.0.0.0"])
+      expect(isLoopbackHost(h), h).toBe(false);
   });
 });

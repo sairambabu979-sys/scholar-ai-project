@@ -326,11 +326,46 @@ AI results (the confirmation now says so).
 
 ## Phase 5 — Google Tasks sign-in and sync (real account)
 
-- [ ] Live mode requires `AUTH_ALLOWED_EMAILS` with exactly the owner's email
-- [ ] Web server bound to `127.0.0.1`; `npm run doctor` configuration check
-- [ ] Local setup guide and owner smoke-test checklist (sign-in, connect, import, date-only dates,
-      reconnect after revoking)
-- [ ] **Owner smoke test on the real account — owner action**
+Built on branch `claude/phase-5-google-real` (stacked on the plan v2 PR). The Google sign-in,
+Tasks OAuth, encrypted tokens, sync and reconnect come from Phase 2 unchanged; this phase makes
+them single-owner and local and gives the owner what they need to run the real-account check.
+
+- [x] Live mode requires `AUTH_ALLOWED_EMAILS` with exactly one valid email; only that address
+      can create the account **or start a session** (Better Auth user and session hooks), so
+      removing it also blocks the next sign-in
+- [x] Web server bound to `127.0.0.1` (`npm run dev`, `npm start`, e2e); verified: loopback
+      answers, the machine's network address refuses the connection
+- [x] Local production build allowed on loopback only (http `APP_URL` and the local database
+      credential are accepted only for localhost/127.0.0.0/8/::1); secure cookies follow https;
+      verified by starting `next start` with a live config
+- [x] `npm run doctor`: configuration, mode, redirect URIs to register, masked owner email,
+      database reachability, pending migrations, AI status — never prints secret values
+- [x] `docs/LOCAL_SETUP.md` (install, mock mode, Google Cloud steps, `.env.local`, weekly
+      reconnect) and an updated `docs/GOOGLE_SMOKE_TEST.md` (adds revoke → reconnect and the
+      second-account check)
+- [x] Reconnect message explains the testing-mode expiry
+- [ ] **Owner smoke test on the real account — owner action** (`docs/GOOGLE_SMOKE_TEST.md`)
+
+### Phase 5 gate
+
+| Gate                                                 | Status           | Evidence                                                               |
+| ---------------------------------------------------- | ---------------- | ---------------------------------------------------------------------- |
+| Only the owner's email can sign in (S01)             | [~]              | Config + predicate unit tests; hooks wired; full flow is smoke step 13 |
+| Real account imports tasks without writes            | **owner action** | Smoke steps 1–8 (Phase 2 fake-Google tests pass)                       |
+| Date-only due dates unchanged across timezones (S02) | [~]              | e2e A04 passes; real-account check is smoke steps 5–6                  |
+| Revoked grant → "Reconnect required" (S05)           | [~]              | Phase 2 integration tests; real-account check is smoke steps 11–12     |
+
+### Phase 5 verification log (2026-12-12, local container, PostgreSQL 16)
+
+| Check                                          | Result                                 |
+| ---------------------------------------------- | -------------------------------------- |
+| `npm run lint` / `type-check` / `format:check` | pass                                   |
+| `npm test` (unit)                              | 118 passed (+10)                       |
+| `npm run test:integration`                     | 104 passed                             |
+| `npm run test:e2e` (mock mode, loopback bind)  | 21 passed                              |
+| `npm run build` + `next start` (live config)   | starts; `/api/health` ok on 127.0.0.1  |
+| `npm run doctor` (mock template)               | Ready.                                 |
+| Real Google sign-in                            | **not run** — needs the owner's client |
 
 ## Phase 6 — Canvas personal-token read
 
