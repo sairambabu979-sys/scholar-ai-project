@@ -397,7 +397,8 @@ has been made to the school's Canvas** — that needs the owner's token.
       runs looped; with `turbopackFileSystemCacheForDev: false` three consecutive runs passed).
       The flag is in `next.config.ts`, so it also protects the owner's `npm run dev` restarts.
       Playwright no longer reuses stray servers and shuts the dev server down gracefully.
-- [ ] **Owner smoke test with their Canvas token — owner action** (school policy first)
+- [ ] **Owner smoke test with their Canvas token — owner action** (school allows personal
+      tokens, owner confirmed 2026-12-13); checklist in [`CANVAS_SMOKE_TEST.md`](CANVAS_SMOKE_TEST.md)
 
 ### Phase 6 gate
 
@@ -555,3 +556,4 @@ deletes tests linked to its courses and their study packs.
 | 2026-12-01 | Phase 4 (M3) implemented: approval engine, budgets, validated mock-AI artifacts; live AI blocked on an API key.               |
 | 2026-12-12 | Plan v2 (single owner). Phases 5–6 implemented. Phase 7: course modes and source lists; mock AI only.                         |
 | 2026-12-12 | Phase 8: test prep — confirmed tests, cited study packs, practice quiz, deterministic schedule; mock AI only.                 |
+| 2026-12-13 | All phases merged; CI green on `main` (8506fd9). Canvas smoke checklist added. Owner smoke tests (Google, Canvas) still open. |
