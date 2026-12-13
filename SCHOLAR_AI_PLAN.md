@@ -279,7 +279,9 @@ Existing `/api/v1` routes stay. Added or changed:
 | POST   | `/study-plans/:id/attempts`    | Record a practice answer locally                                 |
 | POST   | `/study-plans/:id/schedule`    | Recompute the schedule (availability, test date); no AI call     |
 
-Removed: `/integrations/canvas/connect` and `/integrations/canvas/callback`.
+Changed: `POST /integrations/canvas/connect` no longer starts OAuth; it verifies the owner's
+personal token with `GET /api/v1/users/self` and queues the first sync. Removed:
+`/integrations/canvas/callback`.
 
 ## 9. AI contracts
 
