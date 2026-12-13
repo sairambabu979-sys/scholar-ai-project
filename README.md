@@ -55,7 +55,15 @@ only** (default: outlines, source lists from your course pages, feedback on your
 exactly what will be sent — including which course pages — and waits for your approval; with
 the mock provider no model is called.
 
-Coming next (plan v2): test prep. See
+**Phase 8 (test prep)** — Scholar AI suggests upcoming tests from Canvas quizzes and calendar
+events and from Google tasks; you confirm the test and its date (or say you don't know it),
+pick the course pages and notes to study from, and approve a study pack: concept explanations
+that cite your material, flashcards and a practice quiz. The study schedule is computed from
+your weekly availability, handles daylight-saving changes, and never reaches the test. Practice
+answers stay on your computer.
+
+All four capabilities of plan v2 are built. What remains is yours: real Google and Canvas
+checks, and an Anthropic API key if you want real AI output. See
 [`docs/PROVIDER_ACCESS.md`](docs/PROVIDER_ACCESS.md) for the external prerequisites.
 
 ## Quick start (local, mock mode)

@@ -6,6 +6,8 @@ import { CanvasConnection } from "@/components/canvas-connection";
 import { DisconnectNotice, GoogleCallbackNotice } from "@/components/google-callback-notice";
 import { AiSettings } from "@/components/ai-settings";
 import { CourseModes } from "@/components/course-modes";
+import { AvailabilityForm } from "@/components/study";
+import { parseAvailability } from "@scholar/domain";
 import { listOwnedCourses } from "@scholar/db";
 import { AI_DATA_USE_NOTICE, budgetStatus, hasAiConsent } from "@scholar/services";
 import { db } from "@/lib/db";
@@ -30,10 +32,12 @@ export default async function SettingsPage(props: {
     budgetStatus(db(), { userId: user.id, now: new Date(), deploymentLimitUsd }),
     db().preference.findUnique({
       where: { userId: user.id },
-      select: { aiDailyLimitUsd: true, noCourseMode: true },
+      select: { aiDailyLimitUsd: true, noCourseMode: true, studyAvailability: true },
     }),
     listOwnedCourses(db(), user.id),
   ]);
+  const parsedAvailability = parseAvailability(pref?.studyAvailability ?? null);
+  const availability = parsedAvailability.ok ? parsedAvailability.availability : {};
   return (
     <>
       <h1>Settings</h1>
@@ -85,6 +89,10 @@ export default async function SettingsPage(props: {
             }))}
           noCourseMode={pref?.noCourseMode ?? "outline_only"}
         />
+      </section>
+      <section className="card" aria-labelledby="availability-heading">
+        <h2 id="availability-heading">Weekly study availability</h2>
+        <AvailabilityForm availability={availability} />
       </section>
       <section className="card" aria-labelledby="data-heading">
         <h2 id="data-heading">Your data</h2>

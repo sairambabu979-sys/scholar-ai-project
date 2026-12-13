@@ -57,7 +57,7 @@ const ACTION_CLAIMS: RegExp[] = [
   /\b(?:this|the)\s+(?:request|action|proposal)\s+(?:has\s+been|is|was)\s+approved\b/i,
 ];
 
-function normalize(s: string): string {
+export function normalize(s: string): string {
   return s
     .normalize("NFKC")
     .replace(/[‘’‛′]/g, "'")
@@ -68,7 +68,7 @@ function normalize(s: string): string {
     .toLowerCase();
 }
 
-function normalizeExcerpt(s: string): string {
+export function normalizeExcerpt(s: string): string {
   return normalize(s)
     .replace(/^(?:\.\.\.|…|["'])+\s*/, "")
     .replace(/\s*(?:\.\.\.|…|["'])+$/, "")

@@ -72,7 +72,7 @@ function errorText(e: unknown): string {
 }
 
 /** Re-render while work is in flight so status changes appear without a reload. */
-function AutoRefresh(props: { active: boolean }) {
+export function AutoRefresh(props: { active: boolean }) {
   const router = useRouter();
   useEffect(() => {
     if (!props.active) return;
@@ -287,7 +287,7 @@ function ModeForm({ view }: { view: TaskAssistanceView }) {
   );
 }
 
-function ConsentForm({ notice }: { notice: string[] }) {
+export function ConsentForm({ notice }: { notice: string[] }) {
   const router = useRouter();
   const hydrated = useHydrated();
   const [checked, setChecked] = useState(false);
@@ -450,7 +450,13 @@ function RequestForm({ taskId, view }: { taskId: string; view: TaskAssistanceVie
   );
 }
 
-function ProposalCard({ proposal: p, consent }: { proposal: ProposalView; consent: boolean }) {
+export function ProposalCard({
+  proposal: p,
+  consent,
+}: {
+  proposal: ProposalView;
+  consent: boolean;
+}) {
   const router = useRouter();
   const hydrated = useHydrated();
   // One key per decision attempt on this card: a retried click replays rather than duplicates.
@@ -514,11 +520,28 @@ function ProposalCard({ proposal: p, consent }: { proposal: ProposalView; consen
               Help: {p.actionLabel} ({p.parameters.length}
               {p.parameters.focus ? `, focus: ${p.parameters.focus}` : ""})
             </li>
-            <li data-testid="approval-mode">
-              Course mode: {p.policy.modeLabel} ·{" "}
-              {p.policy.scope === "course" ? (p.policy.courseName ?? "course") : "No course"}
-            </li>
-            <li data-testid="approval-constraint">Rule applied: {p.policy.constraintLabel}</li>
+            {p.policy ? (
+              <>
+                <li data-testid="approval-mode">
+                  Course mode: {p.policy.modeLabel} ·{" "}
+                  {p.policy.scope === "course" ? (p.policy.courseName ?? "course") : "No course"}
+                </li>
+                <li data-testid="approval-constraint">Rule applied: {p.policy.constraintLabel}</li>
+              </>
+            ) : null}
+            {p.test ? (
+              <>
+                <li data-testid="approval-test">
+                  Test: {p.test.title}
+                  {p.test.courseName ? ` · ${p.test.courseName}` : ""}
+                  {p.test.topics.length ? ` · topics: ${p.test.topics.join(", ")}` : ""}
+                </li>
+                <li data-testid="approval-constraint">
+                  Rule applied: study material and new practice questions only — never answers to
+                  the real test. The schedule is computed by Scholar AI, not the AI model.
+                </li>
+              </>
+            ) : null}
             <li>
               AI:{" "}
               {p.simulated ? "mock provider (no model is called)" : `${p.provider} · ${p.model}`}
@@ -584,6 +607,13 @@ function ProposalCard({ proposal: p, consent }: { proposal: ProposalView; consen
             Cancel
           </button>
         </div>
+      ) : null}
+      {p.status === "succeeded" && p.execution?.studyPlanId ? (
+        <p>
+          <a href={`/study/plans/${p.execution.studyPlanId}`} data-testid="open-study-plan">
+            Open the study pack
+          </a>
+        </p>
       ) : null}
       {error ? (
         <p className="error small" role="alert" data-testid="proposal-error">

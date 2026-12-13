@@ -14,6 +14,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </Link>
         <nav aria-label="Main">
           <Link href="/dashboard">Dashboard</Link>
+          <Link href="/study">Test prep</Link>
           <Link href="/onboarding">Setup</Link>
           <Link href="/settings">Settings</Link>
           <span className="small muted" data-testid="signed-in-as">

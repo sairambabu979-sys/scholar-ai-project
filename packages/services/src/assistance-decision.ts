@@ -34,6 +34,7 @@ import {
 } from "./assistance-engine.ts";
 import { contentHashOf, loadAssistanceContext } from "./assistance-sources.ts";
 import { PAYLOAD_VERSION, type ProposalPayload } from "./assistance-proposals.ts";
+import { isStudyPayload, studyDriftReason, type StudyPayload } from "./study.ts";
 
 export const ASSISTANCE_JOB = "assistance.generate";
 export const DECISION_ROUTE = "proposals.decision";
@@ -67,6 +68,15 @@ export interface DecisionInput {
  * Returns the reason the proposal must be invalidated, or null when nothing changed.
  */
 export async function sourceDriftReason(
+  db: Db | Prisma.TransactionClient,
+  input: { userId: string; payload: ProposalPayload | StudyPayload; now: Date; timeZone: string },
+): Promise<string | null> {
+  if (isStudyPayload(input.payload))
+    return studyDriftReason(db, { userId: input.userId, payload: input.payload });
+  return assignmentDriftReason(db, { ...input, payload: input.payload });
+}
+
+async function assignmentDriftReason(
   db: Db | Prisma.TransactionClient,
   input: { userId: string; payload: ProposalPayload; now: Date; timeZone: string },
 ): Promise<string | null> {
@@ -194,7 +204,7 @@ export async function decideProposal(
           ),
         );
       }
-      const payload = proposal.payload as unknown as ProposalPayload;
+      const payload = proposal.payload as unknown as ProposalPayload | StudyPayload;
       if (hashCanonical(payload) !== proposal.payloadHash) {
         // Stored payload no longer matches its own hash: never approve it.
         await closeOpenProposal(tx, {
@@ -252,7 +262,7 @@ export async function decideProposal(
         return remember(
           failOutcome(
             "stale",
-            "The assignment details, your context or the assistance policy changed since this proposal was created. Review a new proposal.",
+            "Something this request depends on changed since it was created (the material, the test, the course mode or your context). Review a new request.",
             { reason: drift },
           ),
         );

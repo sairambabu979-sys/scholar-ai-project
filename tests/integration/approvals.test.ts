@@ -554,7 +554,7 @@ describe("consent and configuration", () => {
     );
   });
 
-  it("retired, deferred and unknown actions are refused", async () => {
+  it("retired, misdirected and unknown actions are refused", async () => {
     const s = await assistanceStudent(db, "alice@example.test");
     const complete = await propose(s, { action: "task.complete" });
     expect(complete.ok ? null : [complete.status, complete.code, complete.message]).toEqual([
@@ -564,8 +564,9 @@ describe("consent and configuration", () => {
     ]);
     const explain = await propose(s, { action: "assignment.explain" });
     expect(explain.ok ? null : [explain.status, explain.code]).toEqual([422, "invalid_request"]);
+    // Test prep is requested for a confirmed test, never for a task.
     const study = await propose(s, { action: "study.generate" });
-    expect(study.ok ? null : study.code).toBe("capability_unavailable");
+    expect(study.ok ? null : [study.status, study.code]).toEqual([422, "invalid_request"]);
     const unknown = await propose(s, { action: "canvas.submit" });
     expect(unknown.ok ? null : [unknown.status, unknown.code]).toEqual([422, "invalid_request"]);
   });
@@ -777,13 +778,13 @@ describe("course modes (A25, plan v2 S10, S17)", () => {
     ]);
     for (const action of ["assignment.outline", "assignment.sources"]) {
       const r = await propose(s, { action });
-      expect(r.ok && r.data.policy.constraint).toBe("no_final_answers");
+      expect(r.ok && r.data.policy?.constraint).toBe("no_final_answers");
     }
     const review = await propose(s, {
       action: "assignment.review",
       parameters: { studentText: "My introduction states the hypothesis." },
     });
-    expect(review.ok && review.data.policy.constraint).toBe("no_final_answers");
+    expect(review.ok && review.data.policy?.constraint).toBe("no_final_answers");
     expect(await counts(s.user.id)).toMatchObject({ approvals: 0, executions: 0, jobs: 0 });
   });
 

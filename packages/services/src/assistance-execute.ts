@@ -9,7 +9,8 @@
  *
  * Phase B sends exactly the approved snapshots (never re-read live records) to the provider,
  * validates the output, allows at most one repair within the reservation, and saves a
- * versioned artifact. `model_call_started_at` is written before every paid call: if a worker
+ * versioned artifact (assignment help) or a study plan (test prep, with its schedule computed
+ * locally). `model_call_started_at` is written before every paid call: if a worker
  * dies mid-call, the next attempt records `unknown_outcome` instead of calling again.
  */
 import { recordAudit, type Db, type Prisma } from "@scholar/db";
@@ -23,6 +24,8 @@ import {
   ASSISTANCE_ARTIFACT_JSON_SCHEMA,
   ARTIFACT_SCHEMA_VERSION,
   PROMPT_VERSION,
+  STUDY_PACK_JSON_SCHEMA,
+  STUDY_PROMPT_VERSION,
   actualCostUsd,
   buildRepairPrompt,
   callCeilingUsd,
@@ -30,9 +33,11 @@ import {
   priceFor,
   utf8Bytes,
   validateAssistanceOutput,
+  validateStudyPack,
   type AiGenerateResult,
   type AiProvider,
   type ValidatedArtifact,
+  type ValidatedStudyPack,
 } from "@scholar/ai";
 import { ProviderError } from "@scholar/integrations";
 import type { Logger } from "@scholar/security";
@@ -47,6 +52,13 @@ import {
 } from "./assistance-engine.ts";
 import { sourceDriftReason } from "./assistance-decision.ts";
 import { promptForPayload, type ProposalPayload } from "./assistance-proposals.ts";
+import {
+  isStudyPayload,
+  lockTest,
+  studyPromptForPayload,
+  writeStudyPlan,
+  type StudyPayload,
+} from "./study.ts";
 
 export interface ExecuteDeps {
   db: Db;
@@ -68,7 +80,16 @@ export interface ExecuteInput {
 export interface ExecuteResult {
   executionStatus: string;
   artifactId?: string;
+  studyPlanId?: string;
   code?: string;
+}
+
+/** What a proposal is about: a task (assignment help) or a confirmed test (test prep). */
+type Subject = { kind: "task"; id: string } | { kind: "test"; id: string };
+
+async function lockSubject(tx: Prisma.TransactionClient, userId: string, subject: Subject) {
+  if (subject.kind === "task") await lockTask(tx, userId, subject.id);
+  else await lockTest(tx, userId, subject.id);
 }
 
 interface Snapshot {
@@ -84,8 +105,8 @@ type Claim =
   | {
       run: {
         proposalId: string;
-        taskId: string;
-        payload: ProposalPayload;
+        subject: Subject;
+        payload: ProposalPayload | StudyPayload;
         snapshots: Snapshot[];
         reservedUsd: number;
       };
@@ -132,7 +153,14 @@ async function claimExecution(deps: ExecuteDeps, input: ExecuteInput, now: Date)
     });
     const proposal = await tx.proposal.findFirstOrThrow({
       where: { id: head.proposalId, userId: input.userId },
-      select: { id: true, taskId: true, status: true, payload: true, payloadHash: true },
+      select: {
+        id: true,
+        taskId: true,
+        testId: true,
+        status: true,
+        payload: true,
+        payloadHash: true,
+      },
     });
     const links = await tx.proposalSource.findMany({
       where: { proposalId: proposal.id, userId: input.userId },
@@ -144,10 +172,13 @@ async function claimExecution(deps: ExecuteDeps, input: ExecuteInput, now: Date)
       select: { id: true, kind: true, title: true, text: true, canonicalUrl: true },
     });
     const byId = new Map(snapshotRows.map((r) => [r.id, r]));
-    const payload = proposal.payload as unknown as ProposalPayload;
+    const payload = proposal.payload as unknown as ProposalPayload | StudyPayload;
+    const subject: Subject = proposal.testId
+      ? { kind: "test", id: proposal.testId }
+      : { kind: "task", id: proposal.taskId! };
     const run = {
       proposalId: proposal.id,
-      taskId: proposal.taskId,
+      subject,
       payload,
       snapshots: links.flatMap((l) => {
         const row = byId.get(l.snapshotId);
@@ -238,13 +269,16 @@ async function claimExecution(deps: ExecuteDeps, input: ExecuteInput, now: Date)
       timeZone: user.timezone ?? "UTC",
     });
     if (drift) return close("invalidated", drift);
-    const policy = evaluateAssistance({
-      action: payload.action,
-      mode: payload.policy.mode,
-      restrictedAssessment: payload.policy.restrictedAssessment,
-    });
-    if (!policy.allowed || policy.constraint !== payload.policy.constraint)
-      return close("invalidated", "policy_changed");
+    // Course modes govern assignment help only; test prep is study material (decision 1).
+    if (!isStudyPayload(payload)) {
+      const policy = evaluateAssistance({
+        action: payload.action,
+        mode: payload.policy.mode,
+        restrictedAssessment: payload.policy.restrictedAssessment,
+      });
+      if (!policy.allowed || policy.constraint !== payload.policy.constraint)
+        return close("invalidated", "policy_changed");
+    }
 
     const plan = deps.ai.available ? deps.ai.plan : null;
     if (
@@ -252,7 +286,7 @@ async function claimExecution(deps: ExecuteDeps, input: ExecuteInput, now: Date)
       deps.provider.id !== payload.ai.provider ||
       deps.provider.simulated !== payload.ai.simulated ||
       plan.model !== payload.ai.model ||
-      payload.ai.promptVersion !== PROMPT_VERSION
+      payload.ai.promptVersion !== (isStudyPayload(payload) ? STUDY_PROMPT_VERSION : PROMPT_VERSION)
     )
       return close("invalidated", "ai_configuration_changed");
     if (usage?.state !== "reserved" || run.reservedUsd < Number(payload.costCeilingUsd))
@@ -369,7 +403,8 @@ export async function runAssistanceExecution(
   const { db, logger } = deps;
   const claim = await claimExecution(deps, input, deps.clock.now());
   if ("done" in claim) return claim.done;
-  const { payload, snapshots, reservedUsd, proposalId, taskId } = claim.run;
+  const { payload, snapshots, reservedUsd, proposalId, subject } = claim.run;
+  const study = isStudyPayload(payload) ? payload : null;
   const price = priceFor(payload.ai.model);
   const base = { userId: input.userId, executionId: input.executionId, proposalId };
 
@@ -379,7 +414,7 @@ export async function runAssistanceExecution(
     usage: UsageOutcome,
   ): Promise<ExecuteResult> => {
     await db.$transaction(async (tx) => {
-      await lockTask(tx, input.userId, taskId);
+      await lockSubject(tx, input.userId, subject);
       await lockProposal(tx, input.userId, proposalId);
       await finishExecution(tx, deps, {
         ...base,
@@ -400,9 +435,13 @@ export async function runAssistanceExecution(
 
   if (!price) return finish("failed", "ai_model_unpriced", { settle: false });
 
-  const kind = ARTIFACT_KIND_FOR_ACTION[payload.action];
-  const original = promptForPayload(payload, snapshots);
-  const schemaBytes = utf8Bytes(JSON.stringify(ASSISTANCE_ARTIFACT_JSON_SCHEMA));
+  const assist = study ? null : (payload as ProposalPayload);
+  const kind = assist ? ARTIFACT_KIND_FOR_ACTION[assist.action] : null;
+  const original = study
+    ? studyPromptForPayload(study, snapshots)
+    : promptForPayload(assist!, snapshots);
+  const jsonSchema = study ? STUDY_PACK_JSON_SCHEMA : ASSISTANCE_ARTIFACT_JSON_SCHEMA;
+  const schemaBytes = utf8Bytes(JSON.stringify(jsonSchema));
   const validationSources = original.sources.map((s) => ({
     label: s.label,
     snapshotId: s.snapshotId,
@@ -456,7 +495,7 @@ export async function runAssistanceExecution(
         system: prompt.system,
         user: prompt.user,
         maxOutputTokens: payload.ai.maxOutputTokens,
-        jsonSchema: ASSISTANCE_ARTIFACT_JSON_SCHEMA,
+        jsonSchema,
         timeoutMs: payload.ai.timeoutMs,
         effort: payload.ai.effort,
       });
@@ -488,15 +527,38 @@ export async function runAssistanceExecution(
 
     if (result.stopReason === "refusal") return finish("failed", "ai_refused", settled());
 
+    if (study) {
+      const checked = validateStudyPack(result.text, { sources: validationSources });
+      if (checked.ok) {
+        return saveStudyPlan(deps, input, {
+          ...base,
+          testId: subject.id,
+          payload: study,
+          pack: checked.pack,
+          usage: settled(),
+          repaired: call > 0,
+          servedModel: result.model,
+        });
+      }
+      lastProblems = checked.problems;
+      lastCode = checked.code;
+      lastText = result.text;
+      logger.warn("assistance.output_rejected", {
+        executionId: input.executionId,
+        code: checked.code,
+        call,
+      });
+      continue;
+    }
     const validation = validateAssistanceOutput(result.text, {
-      expectedKind: kind,
+      expectedKind: kind!,
       sources: validationSources,
     });
     if (validation.ok) {
       return saveArtifact(deps, input, {
         ...base,
-        taskId,
-        payload,
+        taskId: subject.id,
+        payload: assist!,
         artifact: validation.artifact,
         usage: settled(),
         repaired: call > 0,
@@ -600,5 +662,62 @@ async function saveArtifact(
     });
     if (!ok) throw new Error("execution finished concurrently; artifact discarded");
     return { executionStatus: "succeeded", artifactId: artifact.id };
+  });
+}
+
+async function saveStudyPlan(
+  deps: ExecuteDeps,
+  input: ExecuteInput,
+  a: {
+    userId: string;
+    executionId: string;
+    proposalId: string;
+    testId: string;
+    payload: StudyPayload;
+    pack: ValidatedStudyPack;
+    usage: UsageOutcome;
+    repaired: boolean;
+    servedModel: string;
+  },
+): Promise<ExecuteResult> {
+  const now = deps.clock.now();
+  // Last cooperative check before publishing anything.
+  const cancelled = await input.isCancelled();
+  return deps.db.$transaction(async (tx) => {
+    await lockTest(tx, a.userId, a.testId);
+    await lockProposal(tx, a.userId, a.proposalId);
+    const ex = await tx.execution.findUniqueOrThrow({
+      where: { id: a.executionId },
+      select: { cancelRequested: true },
+    });
+    if (cancelled || ex.cancelRequested) {
+      await finishExecution(tx, deps, {
+        ...a,
+        to: "cancelled",
+        code: "cancelled_by_student",
+        now,
+        usage: a.usage,
+        modelCallFinished: true,
+      });
+      return { executionStatus: "cancelled", code: "cancelled_by_student" };
+    }
+    const plan = await writeStudyPlan(tx, { ...a, now });
+    const ok = await finishExecution(tx, deps, {
+      ...a,
+      to: "succeeded",
+      code: null,
+      now,
+      usage: a.usage,
+      modelCallFinished: true,
+      auditMetadata: {
+        studyPlanId: plan.id,
+        version: plan.version,
+        scheduleStatus: plan.scheduleStatus,
+        sessions: plan.sessions,
+        repaired: a.repaired,
+      },
+    });
+    if (!ok) throw new Error("execution finished concurrently; study plan discarded");
+    return { executionStatus: "succeeded", studyPlanId: plan.id };
   });
 }

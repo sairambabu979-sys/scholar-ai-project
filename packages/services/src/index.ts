@@ -13,3 +13,4 @@ export * from "./assistance-decision.ts";
 export * from "./assistance-lifecycle.ts";
 export * from "./assistance-execute.ts";
 export * from "./assistance-artifacts.ts";
+export * from "./study.ts";

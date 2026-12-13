@@ -309,6 +309,7 @@ export interface ExecutionView {
   startedAt: string | null;
   finishedAt: string | null;
   artifactIds: string[];
+  studyPlanId: string | null;
   usage: {
     state: string;
     reservedUsd: string;
@@ -335,6 +336,7 @@ export async function getExecutionView(
       startedAt: true,
       finishedAt: true,
       artifacts: { select: { id: true } },
+      studyPlan: { select: { id: true } },
       usage: {
         select: {
           state: true,
@@ -357,6 +359,7 @@ export async function getExecutionView(
     startedAt: e.startedAt?.toISOString() ?? null,
     finishedAt: e.finishedAt?.toISOString() ?? null,
     artifactIds: e.artifacts.map((a) => a.id),
+    studyPlanId: e.studyPlan?.id ?? null,
     usage: e.usage
       ? {
           state: e.usage.state,

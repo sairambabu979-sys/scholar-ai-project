@@ -18,10 +18,8 @@ export type AssistanceAction = (typeof ASSISTANCE_ACTIONS)[number];
 /** Every action a stored proposal may carry, including ones no longer offered. */
 export type StoredAssistanceAction = AssistanceAction | "assignment.explain";
 
-/** Part of the API contract, but delivered by a later phase. */
-export const DEFERRED_ACTIONS: Record<string, string> = {
-  "study.generate": "Phase 8 (test prep)",
-};
+/** Part of the API contract, but delivered by a later phase (none at the moment). */
+export const DEFERRED_ACTIONS: Record<string, string> = {};
 
 /** Actions this app will not perform. */
 export const RETIRED_ACTIONS: Record<string, string> = {
