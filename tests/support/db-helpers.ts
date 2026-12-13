@@ -12,7 +12,7 @@ export async function resetDatabase(db: Db): Promise<void> {
   await db.$executeRawUnsafe(`
     TRUNCATE TABLE course_pages, calendar_items,
       idempotency_keys, ai_usage, artifacts, executions, approvals, proposal_sources,
-      proposals, source_snapshots, assistance_policies,
+      proposals, source_snapshots, course_ai_modes,
       audit_events, jobs, oauth_states, token_envelopes, task_links, manual_contexts,
       submission_snapshots, assignments, courses, sync_cursors, sync_runs,
       tasks, task_lists, integrations,

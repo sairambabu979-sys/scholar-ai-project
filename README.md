@@ -48,7 +48,14 @@ and calendar with a token you keep in `.env.local`. Only read (`GET`) requests c
 app; the token is never stored, logged or shared. Tested against a fake Canvas; your own check
 needs your token ([`docs/LOCAL_SETUP.md`](docs/LOCAL_SETUP.md) section 4).
 
-Coming next (plan v2): per-course AI modes and test prep. See
+**Phase 7 (course modes and assignment help)** — each course has a mode you set: **outline
+only** (default: outlines, source lists from your course pages, feedback on your own draft),
+**drafts on** (also full drafts, shown only to you) or **off**. Tasks without a course use a
+"No course" mode. An open quiz or test only ever gets a source list. Every request still shows
+exactly what will be sent — including which course pages — and waits for your approval; with
+the mock provider no model is called.
+
+Coming next (plan v2): test prep. See
 [`docs/PROVIDER_ACCESS.md`](docs/PROVIDER_ACCESS.md) for the external prerequisites.
 
 ## Quick start (local, mock mode)

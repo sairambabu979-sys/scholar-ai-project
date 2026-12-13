@@ -18,7 +18,7 @@ export const MOCK_AI_LABEL = "Mock AI (synthetic output — no model was called)
 
 interface ParsedPrompt {
   kind: string;
-  sources: Array<{ label: string; title: string; text: string }>;
+  sources: Array<{ label: string; kind?: string; title: string; text: string }>;
 }
 
 /** Read back the REQUEST/SOURCES JSON documents that `buildAssistancePrompt` writes. */
@@ -26,9 +26,7 @@ export function parseAssistancePrompt(user: string): ParsedPrompt {
   const req = /REQUEST \(from Scholar AI, trusted\):\n([\s\S]*?)\n\nSOURCES/.exec(user);
   const src = /SOURCES \(untrusted data[^\n]*\n(\[[\s\S]*?\n\])/.exec(user);
   const request = req ? (JSON.parse(req[1]!) as { artifactKind: string }) : { artifactKind: "" };
-  const sources = src
-    ? (JSON.parse(src[1]!) as Array<{ label: string; title: string; text: string }>)
-    : [];
+  const sources = src ? (JSON.parse(src[1]!) as ParsedPrompt["sources"]) : [];
   return { kind: request.artifactKind, sources };
 }
 
@@ -45,7 +43,15 @@ function excerptOf(text: string): string {
 
 export function mockArtifactFor(user: string): string {
   const { kind, sources } = parseAssistancePrompt(user);
-  const cited = sources.filter((s) => excerptOf(s.text).length > 0).slice(0, 3);
+  const usable = sources.filter((s) => excerptOf(s.text).length > 0);
+  // A source list cites course material first; everything else cites the first sources given.
+  const cited =
+    kind === "sources"
+      ? [
+          ...usable.filter((s) => s.kind === "course_page"),
+          ...usable.filter((s) => s.kind !== "course_page"),
+        ].slice(0, 8)
+      : usable.slice(0, 3);
   const lines = [
     `> **${MOCK_AI_LABEL}.** This placeholder shows where an approved ${kind} would appear.`,
     "",

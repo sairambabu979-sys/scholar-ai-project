@@ -31,6 +31,7 @@ export const GET = apiRoute({}, async ({ user, requestId }) => {
         profile.preference.aiDailyLimitUsd === null
           ? null
           : Number(profile.preference.aiDailyLimitUsd),
+      noCourseMode: profile.preference.noCourseMode,
       capabilities: {
         integrationsMode: env.integrationsMode,
         googleTasksRead:

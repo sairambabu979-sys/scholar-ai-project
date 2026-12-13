@@ -1,23 +1,35 @@
 /**
- * Assignment context for assistance (SCHOLAR_AI_PLAN.md §4.4 steps 1–2, §7 source_snapshots).
+ * Assignment context for assistance (SCHOLAR_AI_PLAN.md v2 §4.4 steps 1–2, §7 source_snapshots).
  *
  * Builds, from owned records only, the bounded text that may be sent to the AI provider, one
- * entry per source. The same pure functions run when a proposal is created and again right
- * before execution: if any content hash differs, the approval no longer matches what the
- * student reviewed and execution is invalidated.
+ * entry per source, and resolves the course mode that governs the request. The same functions
+ * run when a proposal is created and again right before execution: if any content hash or the
+ * course mode differs, the approval no longer matches what the owner reviewed and execution is
+ * invalidated.
  */
 import type { Db, Prisma } from "@scholar/db";
 import {
+  DEFAULT_COURSE_MODE,
+  EXCLUSION_LABEL,
+  MATERIAL_BUDGET,
+  MAX_REPORTED_EXCLUSIONS,
   dbDateToDateOnly,
   effectiveDeadline,
   hashCanonical,
   isRestrictedAssessment,
-  type AssistanceModeValue,
+  selectCourseMaterial,
+  type AssistanceAction,
+  type CourseModeValue,
 } from "@scholar/domain";
 import type { AssignmentBrief } from "@scholar/ai";
 
 export type SourceKindValue =
-  "google_task" | "canvas_assignment" | "manual_context" | "assistance_policy" | "student_text";
+  | "google_task"
+  | "canvas_assignment"
+  | "manual_context"
+  | "assistance_policy"
+  | "student_text"
+  | "course_page";
 
 export interface SourceContent {
   kind: SourceKindValue;
@@ -31,13 +43,13 @@ export const SOURCE_KIND_LABEL: Record<SourceKindValue, string> = {
   google_task: "Google Task",
   canvas_assignment: "Canvas assignment",
   manual_context: "Your assignment context",
-  assistance_policy: "Assistance policy",
+  assistance_policy: "Assistance policy (earlier version)",
   student_text: "Your work (pasted for review)",
+  course_page: "Canvas course page",
 };
 
 /** Bound for text the student pastes for review. */
 export const MAX_STUDENT_TEXT = 20_000;
-export const MAX_POLICY_NOTE = 2_000;
 
 export const contentHashOf = (c: SourceContent) =>
   hashCanonical({
@@ -81,7 +93,7 @@ const taskSelect = {
       assignment: {
         select: {
           ...assignmentFieldsSelect,
-          course: { select: { name: true, courseCode: true } },
+          course: { select: { id: true, name: true, courseCode: true } },
           integration: { select: { mode: true } },
         },
       },
@@ -97,7 +109,6 @@ const taskSelect = {
       dueAt: true,
     },
   },
-  assistancePolicy: { select: { mode: true, policyNote: true, version: true, versionHash: true } },
 } as const;
 
 type TaskRow = Prisma.TaskGetPayload<{ select: typeof taskSelect }>;
@@ -152,7 +163,7 @@ async function loadTaskRow(
       const { courseId, integrationId: assignmentIntegrationId, ...assignmentFields } = a;
       const course = await db.course.findFirstOrThrow({
         where: { id: courseId, userId },
-        select: { name: true, courseCode: true },
+        select: { id: true, name: true, courseCode: true },
       });
       const assignmentIntegration = await db.integration.findFirstOrThrow({
         where: { id: assignmentIntegrationId, userId },
@@ -165,11 +176,60 @@ async function loadTaskRow(
     where: { taskId, userId },
     select: taskSelect.manualContext.select,
   });
-  const assistancePolicy = await db.assistancePolicy.findFirst({
-    where: { taskId, userId },
-    select: taskSelect.assistancePolicy.select,
+  return { ...taskFields, taskList, integration, link, manualContext };
+}
+
+/** The mode that governs a task: its linked course's mode, else the owner's "No course" mode. */
+export interface ModeState {
+  mode: CourseModeValue;
+  scope: "course" | "no_course";
+  courseId: string | null;
+  courseName: string | null;
+}
+
+async function loadModeState(
+  db: Db | Prisma.TransactionClient,
+  userId: string,
+  course: { id: string; name: string; courseCode: string | null } | null,
+): Promise<ModeState> {
+  if (course) {
+    const row = await db.courseAiMode.findFirst({
+      where: { userId, courseId: course.id },
+      select: { mode: true },
+    });
+    return {
+      mode: row?.mode ?? DEFAULT_COURSE_MODE,
+      scope: "course",
+      courseId: course.id,
+      courseName: [course.courseCode, course.name].filter(Boolean).join(" — "),
+    };
+  }
+  const prefs = await db.preference.findFirst({
+    where: { userId },
+    select: { noCourseMode: true },
   });
-  return { ...taskFields, taskList, integration, link, manualContext, assistancePolicy };
+  return {
+    mode: prefs?.noCourseMode ?? DEFAULT_COURSE_MODE,
+    scope: "no_course",
+    courseId: null,
+    courseName: null,
+  };
+}
+
+function coursePageContent(p: {
+  id: string;
+  title: string;
+  bodyText: string;
+  htmlUrl: string | null;
+  courseLabel: string;
+}): SourceContent {
+  return {
+    kind: "course_page",
+    sourceId: p.id,
+    title: p.title,
+    canonicalUrl: p.htmlUrl,
+    text: [`Course: ${p.courseLabel}`, `Page: ${p.title}`, "", p.bodyText.trim()].join("\n"),
+  };
 }
 
 const iso = (d: Date | null | undefined) => (d ? d.toISOString() : "none");
@@ -246,26 +306,6 @@ function manualContent(m: NonNullable<TaskRow["manualContext"]>): SourceContent 
   };
 }
 
-export interface PolicyState {
-  mode: AssistanceModeValue;
-  policyNote: string | null;
-  version: number;
-}
-
-function policyContent(taskId: string, p: PolicyState): SourceContent {
-  return {
-    kind: "assistance_policy",
-    sourceId: taskId,
-    title: "Assistance policy",
-    canonicalUrl: null,
-    text: [
-      `Assistance mode chosen by the student: ${p.mode}`,
-      "Instructor policy excerpt (student-supplied):",
-      p.policyNote?.trim() || "(none)",
-    ].join("\n"),
-  };
-}
-
 export function studentTextContent(snapshotId: string, text: string): SourceContent {
   return {
     kind: "student_text",
@@ -282,35 +322,75 @@ export interface LiveAssistanceContext {
   taskDeleted: boolean;
   /** True when any input is synthetic mock data. */
   mock: boolean;
-  policy: PolicyState;
+  mode: ModeState;
   restrictedAssessment: boolean;
-  /** Sources in fixed order (task, assignment, manual context, policy). */
+  /** Sources in fixed order (task, assignment, manual context, ranked course pages). */
   sources: SourceContent[];
   brief: AssignmentBrief;
 }
 
-/** Load an owned task's live context. Returns null for absent or foreign tasks. */
+/**
+ * Load an owned task's live context. Returns null for absent or foreign tasks. `action` sets
+ * how much course material is included (a source list may carry more); omitted, the standard
+ * budget applies.
+ */
 export async function loadAssistanceContext(
   db: Db | Prisma.TransactionClient,
-  input: { userId: string; taskId: string; now: Date; timeZone: string },
+  input: {
+    userId: string;
+    taskId: string;
+    now: Date;
+    timeZone: string;
+    action?: AssistanceAction;
+  },
 ): Promise<LiveAssistanceContext | null> {
   const task = await loadTaskRow(db, input.userId, input.taskId);
   if (!task) return null;
 
   const assignment = task.link?.assignment ?? null;
   const usableAssignment = assignment && assignment.available ? assignment : null;
-  const policy: PolicyState = task.assistancePolicy
-    ? {
-        mode: task.assistancePolicy.mode,
-        policyNote: task.assistancePolicy.policyNote,
-        version: task.assistancePolicy.version,
-      }
-    : { mode: "unknown", policyNote: null, version: 0 };
+  // A linked task follows its course's mode even when the assignment became unavailable.
+  const mode = await loadModeState(db, input.userId, assignment?.course ?? null);
 
   const sources: SourceContent[] = [taskContent(task)];
   if (usableAssignment) sources.push(assignmentContent(usableAssignment));
   if (task.manualContext) sources.push(manualContent(task.manualContext));
-  sources.push(policyContent(task.id, policy));
+
+  // Course material: published pages of the linked course, ranked against the assignment.
+  const course = assignment?.course ?? null;
+  const pageRows = course
+    ? await db.coursePage.findMany({
+        where: {
+          userId: input.userId,
+          courseId: course.id,
+          available: true,
+          bodyText: { not: null },
+        },
+        select: { id: true, title: true, bodyText: true, htmlUrl: true },
+        orderBy: { id: "asc" },
+      })
+    : [];
+  const courseLabel = mode.courseName ?? "";
+  const pageContents = pageRows.map((p) =>
+    coursePageContent({ ...p, bodyText: p.bodyText ?? "", courseLabel }),
+  );
+  const materialQuery = [
+    task.title,
+    task.notes ?? "",
+    usableAssignment?.title ?? "",
+    usableAssignment?.descriptionText ?? "",
+    task.manualContext?.title ?? "",
+    task.manualContext?.requirements ?? "",
+  ].join("\n");
+  const selection = selectCourseMaterial(
+    pageContents.map((c, i) => ({ ...c, id: c.sourceId, rankText: pageRows[i]!.bodyText ?? "" })),
+    materialQuery,
+    input.action === "assignment.sources" ? MATERIAL_BUDGET.sources : MATERIAL_BUDGET.standard,
+  );
+  for (const c of selection.included) {
+    const { id: _id, rankText: _rank, ...content } = c;
+    sources.push(content);
+  }
 
   const restrictedAssessment = usableAssignment
     ? isRestrictedAssessment(usableAssignment, input.now)
@@ -348,8 +428,10 @@ export async function loadAssistanceContext(
     missingInputs.push("The Canvas assignment has no description.");
   if (!rubricItems(usableAssignment?.rubric).length) missingInputs.push("No rubric available.");
   if (!deadline) missingInputs.push("No due date from any source.");
-  if (policy.mode === "unknown")
-    missingInputs.push("The course's AI-use rules for this assignment are not set.");
+  if (course && pageRows.length === 0)
+    missingInputs.push("No course pages from this course are available in Scholar AI.");
+  else if (course && selection.included.length === 0)
+    missingInputs.push("No course page matched this assignment's keywords.");
 
   const uncertainty: string[] = [];
   for (const c of deadline?.conflicts ?? [])
@@ -361,7 +443,7 @@ export async function loadAssistanceContext(
   if (mock) uncertainty.push("Some inputs are synthetic mock data.");
 
   const brief: AssignmentBrief = {
-    version: "assignment-brief.v1",
+    version: "assignment-brief.v2",
     title: usableAssignment?.title ?? task.manualContext?.title ?? task.title,
     requirements: requirementLines,
     rubric: rubricItems(usableAssignment?.rubric),
@@ -373,9 +455,17 @@ export async function loadAssistanceContext(
     },
     missingInputs,
     allowedAssistance: {
-      mode: policy.mode,
-      policyNote: policy.policyNote,
+      mode: mode.mode,
+      scope: mode.scope,
+      courseName: mode.courseName,
       restrictedAssessment,
+    },
+    courseMaterial: {
+      included: selection.included.map((c) => c.title),
+      excluded: selection.excluded.slice(0, MAX_REPORTED_EXCLUSIONS).map((e) => ({
+        title: e.item.title,
+        reason: EXCLUSION_LABEL[e.reason],
+      })),
     },
     sourceRefs: sources.map((s) => ({
       kind: s.kind,
@@ -394,7 +484,7 @@ export async function loadAssistanceContext(
     taskTitle: task.title,
     taskDeleted: task.deleted,
     mock,
-    policy,
+    mode,
     restrictedAssessment,
     sources,
     brief,

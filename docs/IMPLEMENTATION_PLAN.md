@@ -270,7 +270,8 @@ Anthropic API key for this app yet, so the live AI gate is open.
       reservation; otherwise a safe failure and no artifact
 - [x] Academic-use rules: unknown / permitted / limited / prohibited per task, with an optional
       instructor-policy excerpt; open or upcoming quizzes allow only analogous study help whatever
-      the mode; changing the policy invalidates open proposals
+      the mode; changing the policy invalidates open proposals _(replaced by course modes in
+      Phase 7)_
 - [x] Deterministic assignment brief (requirements, rubric, due info with provenance, missing
       inputs, uncertainty, freshness) built without any model call
 - [x] Versioned artifacts shown as escaped text, student edits as new versions (no AI), review
@@ -305,7 +306,7 @@ Anthropic API key for this app yet, so the live AI gate is open.
 | A17 | Draft approved → artifact saved, Google task unchanged, Canvas untouched (integration + e2e, partial)  |
 | A21 | Concurrent approvals against a small limit → one reservation; student's own limit enforced (integ.)    |
 | A22 | Invalid JSON repaired once; invented citations, misquotes, false submission claims, refusals rejected  |
-| A25 | Prohibited → analogous explanation only; open quiz overrides "permitted" (unit + integration + e2e)    |
+| A25 | Prohibited → analogous explanation only; open quiz overrides "permitted" (replaced in Phase 7)         |
 
 ### Phase 4 verification log (2026-12-01, local container, PostgreSQL 16)
 
@@ -420,11 +421,65 @@ has been made to the school's Canvas** — that needs the owner's token.
 
 ## Phase 7 — Course modes and assignment help
 
-- [ ] `course_modes` (off / outline only / drafts on, default outline only) replacing per-task
-      policies; "No course" mode
-- [ ] Actions: outline, source list, feedback on my draft, draft (drafts on only)
-- [ ] Mode enforced at proposal creation and execution; mode change invalidates open requests;
-      open-quiz rule kept
+Built on branch `claude/phase-7-course-modes` (stacked on Phase 6). Verified with the labelled
+mock AI provider and synthetic Canvas data. **No real model has been called.**
+
+- [x] `course_ai_modes` (off / outline only / drafts on, default outline only) and a "No course"
+      mode in preferences, replacing per-task policies (migration `phase7_course_modes`). The
+      migration carries old data over conservatively: a course with any linked task marked
+      "prohibited" becomes **off**, and "No course" becomes **off** if an unlinked task was;
+      "permitted" is never raised to **drafts on**. Checked by hand on a scratch database seeded
+      with all four old modes (results in the log below).
+- [x] Actions: outline, source list (new), feedback on my draft, and draft (drafts on only).
+      "Explain the concepts" is no longer offered (owner decision 2); old records stay readable.
+- [x] The open-quiz rule overrides every mode, including drafts on: only a source list, never
+      answers (S17)
+- [x] Course material: published course pages of the linked course, ranked by keywords shared
+      with the task and assignment, taken **whole** within a budget (3 pages / 16 KB; 8 pages /
+      32 KB for a source list); relevant pages left out are named in the brief. Pages are
+      untrusted data like everything else (S14).
+- [x] Enforcement: at creation; when approving; and in the worker right before the model call,
+      against the **live** mode (a mode change that skipped invalidation is still caught: S11).
+      Changing a mode invalidates that course's open requests (or unlinked tasks' requests for
+      "No course"). Proposals from before course modes can never run (`payload_version_retired`).
+- [x] API: `PUT /courses/:id/mode`, `GET /courses` includes each mode, `PATCH /me/preferences`
+      accepts `noCourseMode`, `GET /me` returns it; `PUT /tasks/:id/assistance-policy` removed
+- [x] UI: the task page shows the course mode with a selector, which actions the mode allows
+      (and why the others are not), the course material that would be sent, and the mode on
+      every approval screen; Settings has a "Course AI modes" section
+- [x] Prompt version `scholar.assist.v2` (mode wording, course pages, source-list task); the
+      mock provider cites course pages first for source lists
+- [x] e2e harness: two hydration races fixed at the root. The sign-in helper changed the
+      account select before React hydrated, and hydration reset it, so "Bob" was once saved as
+      the first demo account (confirmed: both stored sessions mapped to the same user). It now
+      waits for hydration and checks `/api/v1/me`. Mode changes in the new spec retry the choice
+      until "Save" is enabled (a run hung for the full 90 s test timeout on a disabled button).
+- [ ] **Owner: set each real course's mode** after connecting Canvas. Scholar AI cannot see a
+      course's AI policy; "drafts on" is the owner's statement that the course allows it.
+
+### Phase 7 gate
+
+| Gate                                                                | Status | Evidence                                                                                |
+| ------------------------------------------------------------------- | ------ | --------------------------------------------------------------------------------------- |
+| Phase 4 approval tests pass with modes                              | [x]    | `approvals.test.ts`: all A11–A22 cases rewritten for modes, 43 tests                    |
+| "off" and "outline only" refuse drafts at creation (S10)            | [x]    | Integration (`course modes` block) + e2e (UI disables, API refuses)                     |
+| …and at execution (S11)                                             | [x]    | Integration: mode changed behind the service's back → worker invalidates, no model call |
+| A mode change invalidates open requests                             | [x]    | Integration (course and "No course") + e2e (Settings → request "No longer valid")       |
+| Open quiz with drafts on → source list only (S17)                   | [x]    | Unit (every mode) + integration                                                         |
+| Course page saying "submit now" stays data (S14)                    | [x]    | Integration: text only inside SOURCES, no script tags, submission claim rejected        |
+| Migration keeps "prohibited" as off and never upgrades to drafts on | [x]    | Manual check on a scratch database (log below)                                          |
+
+### Phase 7 verification log (2026-12-12, local container, PostgreSQL 16)
+
+| Check                                          | Result                                                                                |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `npm run lint` / `type-check` / `format:check` | pass                                                                                  |
+| `npm test` (unit)                              | 135 passed                                                                            |
+| `npm run test:integration`                     | 114 passed, no `pg` overlapping-query warnings                                        |
+| `npm run test:e2e` (mock mode)                 | 21 passed in 3 consecutive full runs after the race fixes                             |
+| `npm run build`                                | pass (fails only if `NODE_ENV=development` is exported in the shell; see setup guide) |
+| Data migration on seeded Phase 6 data          | prohibited → course off; permitted, unknown → default outline only; No course → off   |
+| Real Claude API call                           | **not run** — no API key                                                              |
 
 ## Phase 8 — Test prep
 
@@ -445,3 +500,4 @@ has been made to the school's Canvas** — that needs the owner's token.
 | 2026-11-05 | Phase 1 CI green. Phase 2 (M1) implemented and verified against a fake Google; live smoke test blocked on owner setup.        |
 | 2026-11-05 | Phase 2 CI green. Phase 3 (M2) implemented against synthetic + fake Canvas; live Canvas blocked on institution developer key. |
 | 2026-12-01 | Phase 4 (M3) implemented: approval engine, budgets, validated mock-AI artifacts; live AI blocked on an API key.               |
+| 2026-12-12 | Plan v2 (single owner). Phases 5–6 implemented. Phase 7: course modes and source lists; mock AI only.                         |

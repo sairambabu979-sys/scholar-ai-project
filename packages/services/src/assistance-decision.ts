@@ -7,7 +7,8 @@
  *    (different body);
  *  - the client's `expectedHash` must equal the stored payload hash (no tampered or stale
  *    approvals);
- *  - expiry, source drift, consent, AI configuration and budget are all checked;
+ *  - expiry, source drift, the live course mode, consent, AI configuration and budget are all
+ *    checked;
  *  - approving creates the approval, the execution (unique per proposal and per execution
  *    key), the budget reservation and the queued job together — or none of them.
  */
@@ -15,7 +16,9 @@ import { randomUUID } from "node:crypto";
 import { enqueueJob, Prisma, recordAudit, type Db } from "@scholar/db";
 import {
   APPROVAL_EXECUTION_TTL_MS,
+  evaluateAssistance,
   hashCanonical,
+  isAssistanceAction,
   type ProposalStatusValue,
 } from "@scholar/domain";
 import {
@@ -30,7 +33,7 @@ import {
   type ServiceOutcome,
 } from "./assistance-engine.ts";
 import { contentHashOf, loadAssistanceContext } from "./assistance-sources.ts";
-import type { ProposalPayload } from "./assistance-proposals.ts";
+import { PAYLOAD_VERSION, type ProposalPayload } from "./assistance-proposals.ts";
 
 export const ASSISTANCE_JOB = "assistance.generate";
 export const DECISION_ROUTE = "proposals.decision";
@@ -60,18 +63,22 @@ export interface DecisionInput {
 }
 
 /**
- * Check that what the student reviewed still matches the live records. Returns the reason the
- * proposal must be invalidated, or null when every source is unchanged.
+ * Check that what the owner reviewed still matches the live records and the live course mode.
+ * Returns the reason the proposal must be invalidated, or null when nothing changed.
  */
 export async function sourceDriftReason(
   db: Db | Prisma.TransactionClient,
   input: { userId: string; payload: ProposalPayload; now: Date; timeZone: string },
 ): Promise<string | null> {
+  // Proposals from before course modes bind a different policy shape: never run them.
+  if (input.payload.version !== PAYLOAD_VERSION || !isAssistanceAction(input.payload.action))
+    return "payload_version_retired";
   const ctx = await loadAssistanceContext(db, {
     userId: input.userId,
     taskId: input.payload.taskId,
     now: input.now,
     timeZone: input.timeZone,
+    action: input.payload.action,
   });
   if (!ctx) return "task_unavailable";
   if (ctx.taskDeleted) return "task_deleted";
@@ -90,8 +97,22 @@ export async function sourceDriftReason(
   // A source that appeared since (e.g. a newly confirmed Canvas link) also changes the inputs.
   const approvedKinds = new Set(input.payload.sources.map((s) => s.kind));
   for (const kind of liveKinds) if (!approvedKinds.has(kind)) return "sources_changed";
-  if (ctx.restrictedAssessment !== input.payload.policy.restrictedAssessment)
-    return "policy_changed";
+  const bound = input.payload.policy;
+  if (ctx.restrictedAssessment !== bound.restrictedAssessment) return "policy_changed";
+  if (
+    ctx.mode.mode !== bound.mode ||
+    ctx.mode.scope !== bound.scope ||
+    ctx.mode.courseId !== bound.courseId
+  )
+    return "course_mode_changed";
+  // The live mode must still allow this action with the same constraint.
+  const liveDecision = evaluateAssistance({
+    action: input.payload.action,
+    mode: ctx.mode.mode,
+    restrictedAssessment: ctx.restrictedAssessment,
+  });
+  if (!liveDecision.allowed || liveDecision.constraint !== bound.constraint)
+    return "course_mode_changed";
   return null;
 }
 

@@ -86,7 +86,9 @@ npm run build
 npm start
 ```
 
-with `npm run worker:start` in a second terminal. Production mode requires the live settings
+with `npm run worker:start` in a second terminal. Run these as they are: Next.js reads
+`.env.local` itself, and exporting it into your shell first (`NODE_ENV=development`) makes
+`npm run build` fail. Production mode requires the live settings
 above (`AUTH_SECRET`, `TOKEN_ENCRYPTION_KEY_BASE64`, `AUTH_ALLOWED_EMAILS`) and refuses mock
 mode.
 
@@ -113,7 +115,19 @@ and never sends it anywhere but your school's Canvas. When the token expires, Ca
 **Canvas rejected your token**: make a new one, replace it in `.env.local` and restart. To stop
 completely, press **Disconnect** and delete the token in Canvas.
 
-## 5. Keep it safe
+## 5. Set each course's AI mode
+
+Open **Settings → Course AI modes** (or the mode selector on a task page). Each Canvas course
+starts at **Outline only**: outlines, source lists from that course's pages, and feedback on
+your own draft. **Drafts on** also allows full drafts, shown only to you. **Off** turns AI
+assignment help off for that course (test prep still works). Tasks that are not linked to a
+Canvas assignment use the **No course** mode.
+
+Scholar AI cannot read your course's AI policy. Choosing "drafts on" is your statement that
+the course allows it, so check the syllabus first. Whatever the mode, an open quiz or test only
+gets a source list, never answers, and changing a mode cancels that course's open requests.
+
+## 6. Keep it safe
 
 - `.env.local` holds your secrets. It is git-ignored; never paste it anywhere.
 - Scholar AI only ever reads Google Tasks (`tasks.readonly`) and Canvas (`GET` only).

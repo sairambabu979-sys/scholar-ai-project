@@ -347,8 +347,9 @@ export async function deleteManualContext(
   return r.count > 0;
 }
 
+/** Owned courses with their AI mode (plan v2: default "outline_only" until the owner sets one). */
 export async function listOwnedCourses(db: Db, userId: string) {
-  return db.course.findMany({
+  const rows = await db.course.findMany({
     where: { userId, integration: { status: { not: "disconnected" } } },
     select: {
       id: true,
@@ -356,9 +357,15 @@ export async function listOwnedCourses(db: Db, userId: string) {
       courseCode: true,
       available: true,
       integration: { select: { id: true, mode: true } },
+      aiMode: { select: { mode: true } },
     },
     orderBy: { name: "asc" },
   });
+  return rows.map(({ aiMode, ...c }) => ({
+    ...c,
+    mode: aiMode?.mode ?? ("outline_only" as const),
+    modeSet: aiMode !== null,
+  }));
 }
 
 export async function listOwnedAssignmentsPage(

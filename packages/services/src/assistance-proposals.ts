@@ -2,7 +2,7 @@
  * Assistance proposals (SCHOLAR_AI_PLAN.md §4.4 steps 3–4, §5, §8 POST /proposals).
  *
  * Creating a proposal makes no AI call and no provider write. The server resolves ownership,
- * policy, model configuration, the cost ceiling, expiry and the canonical payload hash itself;
+ * the course mode, model configuration, the cost ceiling, expiry and the canonical payload hash itself;
  * client-supplied values for any of those are never trusted. A new proposal for the same task
  * and action is a new revision of the same lineage and invalidates the previous open one.
  */
@@ -11,11 +11,13 @@ import { recordAudit, type Db, type Prisma } from "@scholar/db";
 import {
   ACTION_LABEL,
   ARTIFACT_KIND_FOR_ACTION,
-  ASSISTANCE_MODES,
   CONSTRAINT_LABEL,
+  COURSE_MODES,
+  COURSE_MODE_LABEL,
   DEFERRED_ACTIONS,
   POLICY_BLOCK_MESSAGE,
   PROPOSAL_DECISION_TTL_MS,
+  RETIRED_ACTIONS,
   actionFromDb,
   actionToDb,
   evaluateAssistance,
@@ -24,8 +26,9 @@ import {
   type AssistanceAction,
   type AssistanceActionDb,
   type AssistanceConstraint,
-  type AssistanceModeValue,
+  type CourseModeValue,
   type ProposalStatusValue,
+  type StoredAssistanceAction,
 } from "@scholar/domain";
 import {
   ASSISTANCE_ARTIFACT_JSON_SCHEMA,
@@ -49,7 +52,6 @@ import {
 import {
   captureSnapshot,
   loadAssistanceContext,
-  MAX_POLICY_NOTE,
   MAX_STUDENT_TEXT,
   SOURCE_KIND_LABEL,
   studentTextContent,
@@ -57,11 +59,12 @@ import {
   type SourceKindValue,
 } from "./assistance-sources.ts";
 
-export const PAYLOAD_VERSION = "proposal-payload.v1";
+/** v2 binds the course mode (plan v2). Open v1 proposals are invalidated, never executed. */
+export const PAYLOAD_VERSION = "proposal-payload.v2";
 
 const MAX_OUTPUT_TOKENS: Record<AssistanceAction, Record<"brief" | "standard", number>> = {
-  "assignment.explain": { brief: 2_000, standard: 4_000 },
   "assignment.outline": { brief: 2_000, standard: 4_000 },
+  "assignment.sources": { brief: 2_000, standard: 4_000 },
   "assignment.draft": { brief: 3_000, standard: 8_000 },
   "assignment.review": { brief: 2_000, standard: 4_000 },
 };
@@ -80,9 +83,12 @@ export interface ProposalPayload {
   taskId: string;
   parameters: { length: "brief" | "standard"; focus: string | null };
   sources: ProposalPayloadSource[];
+  /** The course mode that governed the request when it was created (shown on approval). */
   policy: {
-    mode: AssistanceModeValue;
-    policyVersion: number;
+    mode: CourseModeValue;
+    scope: "course" | "no_course";
+    courseId: string | null;
+    courseName: string | null;
     constraint: AssistanceConstraint;
     restrictedAssessment: boolean;
   };
@@ -156,6 +162,8 @@ export async function createAssistanceProposal(
   input: CreateProposalInput,
 ): Promise<ServiceOutcome<ProposalView>> {
   if (!isAssistanceAction(input.action)) {
+    if (Object.hasOwn(RETIRED_ACTIONS, input.action))
+      return failOutcome("invalid_request", RETIRED_ACTIONS[input.action]!);
     if (Object.hasOwn(DEFERRED_ACTIONS, input.action)) {
       return failOutcome(
         "capability_unavailable",
@@ -199,6 +207,7 @@ export async function createAssistanceProposal(
         taskId: input.taskId,
         now: deps.now,
         timeZone: input.timeZone,
+        action,
       });
       if (!ctx) return abort(NOT_FOUND());
       if (ctx.taskDeleted)
@@ -206,7 +215,7 @@ export async function createAssistanceProposal(
 
       const decision = evaluateAssistance({
         action,
-        mode: ctx.policy.mode,
+        mode: ctx.mode.mode,
         restrictedAssessment: ctx.restrictedAssessment,
       });
       if (!decision.allowed) {
@@ -214,6 +223,8 @@ export async function createAssistanceProposal(
           failOutcome("policy_blocked", POLICY_BLOCK_MESSAGE[decision.reason], {
             reason: decision.reason,
             alternative: decision.alternative,
+            mode: ctx.mode.mode,
+            scope: ctx.mode.scope,
           }),
         );
         throw new Error("unreachable");
@@ -248,8 +259,10 @@ export async function createAssistanceProposal(
         parameters: { length, focus },
         sources,
         policy: {
-          mode: ctx.policy.mode,
-          policyVersion: ctx.policy.version,
+          mode: ctx.mode.mode,
+          scope: ctx.mode.scope,
+          courseId: ctx.mode.courseId,
+          courseName: ctx.mode.courseName,
           constraint: decision.constraint,
           restrictedAssessment: ctx.restrictedAssessment,
         },
@@ -349,6 +362,7 @@ export async function createAssistanceProposal(
         metadata: {
           action,
           revision: (previous?.revision ?? 0) + 1,
+          courseMode: ctx.mode.mode,
           sources: sources.length,
           costCeilingUsd: payload.costCeilingUsd,
           provider: plan.providerId,
@@ -367,72 +381,152 @@ export async function createAssistanceProposal(
 }
 
 // ---------------------------------------------------------------------------------------
-// Assistance policy
+// Course modes (plan v2 §2)
 // ---------------------------------------------------------------------------------------
 
-export async function setAssistancePolicy(
-  db: Db,
-  input: {
-    userId: string;
-    taskId: string;
-    mode: string;
-    policyNote: string | null;
-    now: Date;
-    requestId?: string;
-  },
-): Promise<ServiceOutcome<{ mode: AssistanceModeValue; version: number; invalidated: number }>> {
-  if (!(ASSISTANCE_MODES as readonly string[]).includes(input.mode))
-    return failOutcome("invalid_request", "Unknown assistance mode");
-  const mode = input.mode as AssistanceModeValue;
-  const note = input.policyNote?.trim() || null;
-  if (note && note.length > MAX_POLICY_NOTE)
-    return failOutcome(
-      "invalid_request",
-      `The policy note is limited to ${MAX_POLICY_NOTE} characters.`,
-    );
-  return db.$transaction(async (tx) => {
-    if (!(await lockTask(tx, input.userId, input.taskId))) return NOT_FOUND();
-    const existing = await tx.assistancePolicy.findUnique({
-      where: { userId_taskId: { userId: input.userId, taskId: input.taskId } },
-      select: { mode: true, policyNote: true, version: true },
-    });
-    if (existing && existing.mode === mode && (existing.policyNote ?? null) === note) {
-      return okOutcome({ mode, version: existing.version, invalidated: 0 });
-    }
-    const version = (existing?.version ?? 0) + 1;
-    const versionHash = hashCanonical({ mode, note, version });
-    await tx.assistancePolicy.upsert({
-      where: { userId_taskId: { userId: input.userId, taskId: input.taskId } },
-      create: {
-        userId: input.userId,
-        taskId: input.taskId,
-        mode,
-        policyNote: note,
-        version,
-        versionHash,
-      },
-      update: { mode, policyNote: note, version, versionHash },
-    });
-    const invalidated = await invalidateOpenProposalsForTask(tx, {
+const isCourseMode = (v: string): v is CourseModeValue =>
+  (COURSE_MODES as readonly string[]).includes(v);
+
+/** Invalidate open proposals for the given tasks (each task row is locked first). */
+async function invalidateForTasks(
+  tx: Prisma.TransactionClient,
+  input: { userId: string; taskIds: string[]; now: Date; requestId?: string },
+): Promise<number> {
+  let n = 0;
+  for (const taskId of [...input.taskIds].sort()) {
+    if (!(await lockTask(tx, input.userId, taskId))) continue;
+    n += await invalidateOpenProposalsForTask(tx, {
       userId: input.userId,
-      taskId: input.taskId,
-      reason: "policy_changed",
+      taskId,
+      reason: "course_mode_changed",
       now: input.now,
       actor: "user",
+      requestId: input.requestId,
+    });
+  }
+  return n;
+}
+
+/** Tasks with an open proposal, optionally narrowed to one course or to unlinked tasks. */
+async function tasksWithOpenProposals(
+  tx: Prisma.TransactionClient,
+  userId: string,
+  scope: { courseId: string } | { noCourse: true },
+): Promise<string[]> {
+  const rows = await tx.proposal.findMany({
+    where: { userId, status: { in: ["draft", "pending", "approved"] } },
+    select: { taskId: true },
+    distinct: ["taskId"],
+  });
+  const out: string[] = [];
+  for (const { taskId } of rows) {
+    const link = await tx.taskLink.findFirst({
+      where: { userId, taskId },
+      select: { assignmentId: true },
+    });
+    if ("noCourse" in scope) {
+      if (!link) out.push(taskId);
+      continue;
+    }
+    if (!link) continue;
+    const a = await tx.assignment.findFirst({
+      where: { userId, id: link.assignmentId },
+      select: { courseId: true },
+    });
+    if (a?.courseId === scope.courseId) out.push(taskId);
+  }
+  return out;
+}
+
+export async function setCourseMode(
+  db: Db,
+  input: { userId: string; courseId: string; mode: string; now: Date; requestId?: string },
+): Promise<ServiceOutcome<{ mode: CourseModeValue; invalidated: number }>> {
+  if (!isCourseMode(input.mode)) return failOutcome("invalid_request", "Unknown course mode");
+  const mode = input.mode;
+  return db.$transaction(async (tx) => {
+    const course = await tx.course.findFirst({
+      where: { id: input.courseId, userId: input.userId },
+      select: { id: true },
+    });
+    if (!course) return NOT_FOUND();
+    const existing = await tx.courseAiMode.findFirst({
+      where: { userId: input.userId, courseId: course.id },
+      select: { mode: true },
+    });
+    const previous = existing?.mode ?? null;
+    if (existing && previous === mode) return okOutcome({ mode, invalidated: 0 });
+    await tx.courseAiMode.upsert({
+      where: { userId_courseId: { userId: input.userId, courseId: course.id } },
+      create: { userId: input.userId, courseId: course.id, mode },
+      update: { mode },
+    });
+    const taskIds = await tasksWithOpenProposals(tx, input.userId, { courseId: course.id });
+    const invalidated = await invalidateForTasks(tx, {
+      userId: input.userId,
+      taskIds,
+      now: input.now,
       requestId: input.requestId,
     });
     await recordAudit(tx, {
       userId: input.userId,
       actor: "user",
-      action: "assistance_policy.updated",
-      targetType: "task",
-      targetId: input.taskId,
-      metadata: { mode, version, hasNote: Boolean(note), invalidatedProposals: invalidated },
+      action: "course_mode.updated",
+      targetType: "course",
+      targetId: course.id,
+      metadata: { from: previous ?? "default", to: mode, invalidatedProposals: invalidated },
       requestId: input.requestId,
     });
-    return okOutcome({ mode, version, invalidated });
+    return okOutcome({ mode, invalidated });
   });
 }
+
+/** The mode for tasks that are not linked to a Canvas course. */
+export async function setNoCourseMode(
+  db: Db,
+  input: { userId: string; mode: string; now: Date; requestId?: string },
+): Promise<ServiceOutcome<{ mode: CourseModeValue; invalidated: number }>> {
+  if (!isCourseMode(input.mode)) return failOutcome("invalid_request", "Unknown course mode");
+  const mode = input.mode;
+  return db.$transaction(async (tx) => {
+    const prefs = await tx.preference.findFirst({
+      where: { userId: input.userId },
+      select: { noCourseMode: true },
+    });
+    if (prefs?.noCourseMode === mode) return okOutcome({ mode, invalidated: 0 });
+    await tx.preference.upsert({
+      where: { userId: input.userId },
+      create: { userId: input.userId, noCourseMode: mode },
+      update: { noCourseMode: mode },
+    });
+    const taskIds = await tasksWithOpenProposals(tx, input.userId, { noCourse: true });
+    const invalidated = await invalidateForTasks(tx, {
+      userId: input.userId,
+      taskIds,
+      now: input.now,
+      requestId: input.requestId,
+    });
+    await recordAudit(tx, {
+      userId: input.userId,
+      actor: "user",
+      action: "course_mode.updated",
+      targetType: "preference",
+      targetId: input.userId,
+      metadata: {
+        scope: "no_course",
+        from: prefs?.noCourseMode ?? "default",
+        to: mode,
+        invalidatedProposals: invalidated,
+      },
+      requestId: input.requestId,
+    });
+    return okOutcome({ mode, invalidated });
+  });
+}
+
+/** Mode label for views ("Outline only", …); earlier proposals may carry retired values. */
+export const modeLabel = (mode: string) =>
+  isCourseMode(mode) ? COURSE_MODE_LABEL[mode] : `${mode} (earlier policy)`;
 
 // ---------------------------------------------------------------------------------------
 // Views
@@ -443,7 +537,7 @@ export interface ProposalView {
   taskId: string;
   lineageId: string;
   revision: number;
-  action: AssistanceAction;
+  action: StoredAssistanceAction;
   actionLabel: string;
   status: ProposalStatusValue;
   statusReason: string | null;
@@ -456,7 +550,7 @@ export interface ProposalView {
   expiresAt: string;
   createdAt: string;
   parameters: ProposalPayload["parameters"];
-  policy: ProposalPayload["policy"] & { constraintLabel: string };
+  policy: ProposalPayload["policy"] & { constraintLabel: string; modeLabel: string };
   expectedArtifact: { kind: string };
   effects: string[];
   sources: Array<{
@@ -556,7 +650,14 @@ function toView(p: ProposalRow): ProposalView {
     expiresAt: p.expiresAt.toISOString(),
     createdAt: p.createdAt.toISOString(),
     parameters: payload.parameters,
-    policy: { ...payload.policy, constraintLabel: CONSTRAINT_LABEL[payload.policy.constraint] },
+    policy: {
+      ...payload.policy,
+      scope: payload.policy.scope ?? "no_course",
+      courseId: payload.policy.courseId ?? null,
+      courseName: payload.policy.courseName ?? null,
+      constraintLabel: CONSTRAINT_LABEL[payload.policy.constraint],
+      modeLabel: modeLabel(payload.policy.mode),
+    },
     expectedArtifact: payload.expectedArtifact,
     effects: payload.effects,
     sources: p.sources.map(({ snapshot: s }) => ({
