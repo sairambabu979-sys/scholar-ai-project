@@ -156,6 +156,12 @@ export async function userTimeZone(userId: string): Promise<string> {
   return u?.timezone ?? "UTC";
 }
 
+/** The saved timezone, or null when none has been chosen yet (UTC is then only a fallback). */
+export async function savedTimeZone(userId: string): Promise<string | null> {
+  const u = await db().user.findUnique({ where: { id: userId }, select: { timezone: true } });
+  return u?.timezone ?? null;
+}
+
 export type CanvasAvailability = "mock" | "live" | "unavailable";
 
 export function canvasAvailability(): CanvasAvailability {

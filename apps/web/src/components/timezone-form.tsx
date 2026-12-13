@@ -1,19 +1,17 @@
 "use client";
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { apiFetch } from "./api-client";
 
 const noopSubscribe = () => () => {};
 
-export function TimezoneForm({ current }: { current: string }) {
+/**
+ * `zones` must come from the server (`listTimeZones`): building the list here from
+ * `Intl.supportedValuesOf` gives different options in Node and in the browser, which breaks
+ * hydration (Node 22 omits "UTC"; Safari lists it).
+ */
+export function TimezoneForm({ current, zones }: { current: string; zones: readonly string[] }) {
   const router = useRouter();
-  const zones = useMemo(() => {
-    try {
-      return Intl.supportedValuesOf("timeZone");
-    } catch {
-      return [current];
-    }
-  }, [current]);
   const [value, setValue] = useState(current);
   // Device timezone is only known in the browser; null during server render.
   const detected = useSyncExternalStore(

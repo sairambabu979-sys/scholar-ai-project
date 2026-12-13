@@ -33,7 +33,13 @@ export async function getProfile(db: Db, userId: string) {
       studyAvailability: true,
     },
   });
-  return { ...user, timezone: user.timezone ?? "UTC", preference };
+  // `timezoneSaved` is false until the student (or their browser) has chosen a zone.
+  return {
+    ...user,
+    timezone: user.timezone ?? "UTC",
+    timezoneSaved: user.timezone !== null,
+    preference,
+  };
 }
 
 export async function updatePreferences(

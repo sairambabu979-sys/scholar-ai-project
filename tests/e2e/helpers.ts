@@ -50,10 +50,20 @@ export async function signOut(page: Page) {
 }
 
 /** A page for a user whose session was stored by the setup project. */
-export async function pageAs(browser: Browser, testInfo: TestInfo, state: string) {
+/**
+ * A page signed in from `state`. The browser timezone is pinned (default: Alice's zone) so
+ * the device-timezone notice does not depend on the machine running the tests.
+ */
+export async function pageAs(
+  browser: Browser,
+  testInfo: TestInfo,
+  state: string,
+  timezoneId = "America/New_York",
+) {
   const context = await browser.newContext({
     storageState: state,
     baseURL: testInfo.project.use.baseURL,
+    timezoneId,
   });
   return context.newPage();
 }

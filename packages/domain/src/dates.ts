@@ -57,6 +57,48 @@ export function isValidTimeZone(tz: string): boolean {
   }
 }
 
+/**
+ * The timezone choices offered to the student: "UTC" first, then the runtime's IANA zones
+ * sorted, plus any valid `extra` zone (such as the saved one) the runtime does not list.
+ *
+ * Call this on the server and pass the result to client components. `Intl.supportedValuesOf`
+ * differs between Node and each browser (Node 22 omits "UTC"; Safari includes it), so a list
+ * computed in a client component renders differently on the server and breaks hydration.
+ */
+export function listTimeZones(extra: readonly string[] = []): string[] {
+  let runtime: string[] = [];
+  try {
+    runtime = Intl.supportedValuesOf("timeZone");
+  } catch {
+    runtime = [];
+  }
+  const rest = new Set<string>(runtime);
+  for (const z of extra) if (isValidTimeZone(z)) rest.add(z);
+  rest.delete("UTC");
+  return ["UTC", ...[...rest].sort()];
+}
+
+export type DeviceTimezoneAction =
+  { kind: "none" } | { kind: "save"; zone: string } | { kind: "offer"; zone: string };
+
+/**
+ * What to do with the browser-reported zone:
+ *  - nothing saved yet: save the device zone (a new student should never silently get UTC);
+ *  - a saved zone that differs from the device: offer to switch, unless the student already
+ *    kept this exact pair (they may deliberately keep a home zone while travelling);
+ *  - otherwise nothing. A saved zone is never changed without the student pressing a button.
+ */
+export function deviceTimezoneAction(
+  saved: string | null,
+  device: string | null,
+  dismissed: string | null,
+): DeviceTimezoneAction {
+  if (!device) return { kind: "none" };
+  if (saved === null) return { kind: "save", zone: device };
+  if (device === saved || dismissed === `${saved}|${device}`) return { kind: "none" };
+  return { kind: "offer", zone: device };
+}
+
 /** The calendar date at instant `now` in IANA timezone `tz`. */
 export function todayInTimeZone(now: Date, tz: string): DateOnly {
   const parts = new Intl.DateTimeFormat("en-CA", {
