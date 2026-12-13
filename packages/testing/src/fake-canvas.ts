@@ -1,10 +1,9 @@
 /**
- * FAKE Canvas HTTP endpoints for tests (OAuth token/revoke + courses/assignments with RFC 8288
- * Link pagination), exposed as an injectable `fetch`. Never contacts Canvas. Switches simulate
- * hostile or restricted servers: foreign pagination links, redirects, ignored includes,
- * throttling.
+ * FAKE Canvas HTTP API for tests, authenticated with a personal access token and exposed as an
+ * injectable `fetch`. Never contacts Canvas. It records every call (method, URL, authorization)
+ * so tests can prove nothing but GET ever reaches it. Switches simulate hostile or restricted
+ * servers: foreign pagination links, redirects, ignored includes, throttling, rejected tokens.
  */
-import type { Clock } from "@scholar/domain";
 import type { MockCanvasDataset } from "./canvas-fixtures.ts";
 
 const json = (status: number, body: unknown, headers: Record<string, string> = {}) =>
@@ -20,98 +19,43 @@ export class FakeCanvas {
     authorization: string | null;
     redirect?: RequestInit["redirect"];
   }> = [];
-  private codes = new Map<string, string>(); // code -> verifier
-  private access = new Map<string, number>();
-  private refresh = new Set<string>();
-  revoked: string[] = [];
-  private n = 0;
 
   foreignNextLink = false;
   redirectApi = false;
   ignoreSubmissionInclude = false;
+  ignorePageBodies = false;
   throttleOnce = false;
+  /** Simulate an expired or deleted token. */
+  rejectToken = false;
   pageSize = 2;
 
   constructor(
     private readonly opts: {
       origin: string;
-      clientId: string;
-      clientSecret: string;
-      clock: Clock;
+      /** The only token this fake accepts. */
+      token: string;
       data: MockCanvasDataset;
-      canvasUserId?: string;
     },
   ) {}
-
-  approve(codeVerifier: string): string {
-    const code = `canvas-code-${++this.n}`;
-    this.codes.set(code, codeVerifier);
-    return code;
-  }
-
-  expireAccessTokens() {
-    for (const k of this.access.keys()) this.access.set(k, 0);
-  }
-
-  private issue() {
-    const t = `canvas-access-${++this.n}`;
-    this.access.set(t, this.opts.clock.now().getTime() + 3600_000);
-    return t;
-  }
 
   readonly fetch = async (input: string, init: RequestInit): Promise<Response> => {
     const url = new URL(input);
     const headers = new Headers(init.headers);
+    const method = (init.method ?? "GET").toUpperCase();
     this.calls.push({
       url: url.toString(),
-      method: init.method ?? "GET",
+      method,
       authorization: headers.get("authorization"),
       redirect: init.redirect,
     });
     if (url.origin !== this.opts.origin) throw new Error(`FakeCanvas: unexpected host ${url.host}`);
-
-    if (url.pathname === "/login/oauth2/token" && init.method === "POST") {
-      const form = Object.fromEntries(new URLSearchParams(String(init.body)));
-      if (form.client_id !== this.opts.clientId || form.client_secret !== this.opts.clientSecret)
-        return json(401, { error: "invalid_client" });
-      if (form.grant_type === "authorization_code") {
-        const verifier = this.codes.get(form.code ?? "");
-        this.codes.delete(form.code ?? "");
-        if (verifier === undefined || verifier !== form.code_verifier)
-          return json(400, { error: "invalid_grant" });
-        const r = `canvas-refresh-${++this.n}`;
-        this.refresh.add(r);
-        return json(200, {
-          access_token: this.issue(),
-          token_type: "Bearer",
-          expires_in: 3600,
-          refresh_token: r,
-          user: { id: Number(this.opts.canvasUserId ?? 4242), name: "Synthetic Student" },
-        });
-      }
-      if (form.grant_type === "refresh_token") {
-        if (!this.refresh.has(form.refresh_token ?? ""))
-          return json(400, { error: "invalid_grant" });
-        return json(200, { access_token: this.issue(), token_type: "Bearer", expires_in: 3600 });
-      }
-      return json(400, { error: "unsupported_grant_type" });
-    }
-    if (url.pathname === "/login/oauth2/token" && init.method === "DELETE") {
-      const t = headers.get("authorization")?.replace(/^Bearer /, "") ?? "";
-      this.revoked.push(t);
-      this.access.delete(t);
-      return json(200, {});
-    }
+    if (method !== "GET") return json(405, { errors: [{ message: "method not allowed in fake" }] });
 
     const token = headers.get("authorization")?.replace(/^Bearer /, "") ?? "";
-    const exp = this.access.get(token);
-    if (!exp || exp <= this.opts.clock.now().getTime())
+    if (this.rejectToken || token !== this.opts.token)
       return json(401, { errors: [{ message: "Invalid access token." }] });
     if (this.redirectApi)
-      return new Response(null, {
-        status: 302,
-        headers: { location: "https://evil.example/steal" },
-      });
+      return new Response(null, { status: 302, headers: { location: "https://evil.example/x" } });
     if (this.throttleOnce) {
       this.throttleOnce = false;
       return new Response("403 Forbidden (Rate Limit Exceeded)", { status: 403 });
@@ -132,17 +76,39 @@ export class FakeCanvas {
       }
       return json(200, slice, headersOut);
     };
+    const notFound = () =>
+      json(404, { errors: [{ message: "The specified resource does not exist." }] });
+
+    if (url.pathname === "/api/v1/users/self") return json(200, this.opts.data.profile);
     if (url.pathname === "/api/v1/courses") return paginate(this.opts.data.courses);
-    const m = /^\/api\/v1\/courses\/(\d+)\/assignments$/.exec(url.pathname);
+    let m = /^\/api\/v1\/courses\/(\d+)\/assignments$/.exec(url.pathname);
     if (m) {
       const list = this.opts.data.assignments[m[1]!];
-      if (!list)
-        return json(404, { errors: [{ message: "The specified resource does not exist." }] });
+      if (!list) return notFound();
       const includeSubmission =
         url.searchParams.getAll("include[]").includes("submission") &&
         !this.ignoreSubmissionInclude;
       return paginate(list.map((a) => (includeSubmission ? a : { ...a, submission: undefined })));
     }
-    return json(404, { errors: [{ message: "not found" }] });
+    m = /^\/api\/v1\/courses\/(\d+)\/pages$/.exec(url.pathname);
+    if (m) {
+      if (!this.opts.data.assignments[m[1]!]) return notFound();
+      const includeBody =
+        url.searchParams.getAll("include[]").includes("body") && !this.ignorePageBodies;
+      const list = this.opts.data.pages[m[1]!] ?? [];
+      return paginate(list.map((p) => (includeBody ? p : { ...p, body: undefined })));
+    }
+    if (url.pathname === "/api/v1/calendar_events") {
+      const codes = new Set(url.searchParams.getAll("context_codes[]"));
+      const start = new Date(url.searchParams.get("start_date") ?? 0).getTime();
+      const end = new Date(url.searchParams.get("end_date") ?? 0).getTime();
+      return paginate(
+        this.opts.data.calendarEvents.filter((e) => {
+          const t = new Date(String(e.start_at)).getTime();
+          return codes.has(String(e.context_code)) && t >= start && t <= end;
+        }),
+      );
+    }
+    return notFound();
   };
 }

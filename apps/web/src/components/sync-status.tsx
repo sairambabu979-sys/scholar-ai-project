@@ -21,7 +21,15 @@ const ERROR_HELP: Record<string, string> = {
   live_integration_in_mock_mode:
     "This server is in mock mode and does not contact Google or Canvas.",
   canvas_forbidden_scope_or_permission:
-    "Canvas refused the request. The developer key may not include a needed read scope, or access changed.",
+    "Canvas refused the request: your account may no longer have access to this course or feature.",
+  canvas_token_rejected:
+    "Canvas rejected your access token (expired, deleted or mistyped). Create a new token, replace CANVAS_ACCESS_TOKEN in .env.local and restart.",
+  canvas_write_refused:
+    "Scholar AI blocked a non-read request to Canvas before it was sent. Nothing changed in Canvas.",
+  canvas_endpoint_not_allowed:
+    "Scholar AI blocked a Canvas request outside its read-only list before it was sent.",
+  canvas_not_configured:
+    "Canvas is not set up in .env.local (CANVAS_BASE_URL and CANVAS_ACCESS_TOKEN).",
   canvas_throttled: "Canvas is rate limiting requests; Scholar AI will retry automatically.",
   canvas_foreign_url_refused:
     "Canvas returned a link to another host, which Scholar AI refuses to follow.",

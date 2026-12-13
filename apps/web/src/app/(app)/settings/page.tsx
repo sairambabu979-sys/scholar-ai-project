@@ -14,14 +14,13 @@ export const dynamic = "force-dynamic";
 export default async function SettingsPage(props: {
   searchParams: Promise<{
     google?: string;
-    canvas?: string;
     reason?: string;
     disconnected?: string;
   }>;
 }) {
   const user = await requirePageUser();
   const state = await loadAccountState(user.id);
-  const { google, canvas, reason, disconnected } = await props.searchParams;
+  const { google, reason, disconnected } = await props.searchParams;
   const ai = aiAvailability();
   const deploymentLimitUsd = ai.available ? ai.plan.dailyLimitUsd : ai.dailyLimitUsd;
   const [consent, budget, pref] = await Promise.all([
@@ -32,7 +31,7 @@ export default async function SettingsPage(props: {
   return (
     <>
       <h1>Settings</h1>
-      <GoogleCallbackNotice google={google} canvas={canvas} reason={reason} />
+      <GoogleCallbackNotice google={google} reason={reason} />
       <DisconnectNotice outcome={disconnected} />
       <section className="card" aria-labelledby="profile-heading">
         <h2 id="profile-heading">Profile</h2>

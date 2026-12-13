@@ -9,22 +9,33 @@
  *    only when it is on the approved Canvas origin.
  *  - If `include[]=submission` was not honoured (scoped keys may ignore it), status is recorded
  *    as "unavailable" rather than guessed.
+ *  - Course pages (course material) per course: complete scan, restricted plain text, missing
+ *    pages become unavailable. A course whose Pages tool is off (404) simply has no pages.
+ *  - Calendar events for available courses in a bounded window (for test dates), 10 courses per
+ *    request; events in the window that no longer appear become unavailable.
  *  - Every provider call is preceded by a checkpoint (integration active, job not cancelled).
  */
 import { recordAudit, type Db } from "@scholar/db";
-import { hashCanonical, type Clock } from "@scholar/domain";
+import { dateOnlyToDbDate, hashCanonical, isValidDateOnly, type Clock } from "@scholar/domain";
 import {
   canvasAssignmentPageSchema,
+  canvasCalendarEventListSchema,
   canvasCoursePageSchema,
+  canvasWikiPageListSchema,
   ProviderError,
   type CanvasAssignment,
+  type CanvasCalendarEvent,
   type CanvasCourse,
   type CanvasReadClient,
+  type CanvasWikiPage,
 } from "@scholar/integrations";
 import { htmlToSafeText, type Logger } from "@scholar/security";
 import { SyncCancelledError } from "./google-tasks-sync.ts";
 
 const MAX_PAGES = 200;
+/** Calendar window for test dates: two weeks back, about six months ahead. */
+const CALENDAR_PAST_DAYS = 14;
+const CALENDAR_FUTURE_DAYS = 180;
 
 export interface CanvasSyncDeps {
   db: Db;
@@ -47,6 +58,8 @@ export interface CanvasSyncSummary {
   assignmentsFetched: number;
   assignmentsUpserted: number;
   assignmentsUnavailable: number;
+  coursePages: number;
+  calendarItems: number;
   pagesFetched: number;
 }
 
@@ -114,6 +127,38 @@ export function normalizeCanvasAssignment(a: CanvasAssignment, origin: string) {
   return { ...base, submission, versionHash: hashCanonical({ ...base, submission }) };
 }
 
+export function normalizeCoursePage(p: CanvasWikiPage, origin: string) {
+  const safe =
+    p.body === undefined || p.body === null ? null : htmlToSafeText(p.body, { baseOrigin: origin });
+  const base = {
+    externalId: p.page_id,
+    slug: p.url.slice(0, 512),
+    title: p.title.slice(0, 1024),
+    bodyText: safe ? safe.text : null,
+    bodyLinks: safe ? safe.links.slice(0, 50) : [],
+    htmlUrl: sameOriginHttps(p.html_url, origin),
+    providerUpdatedAt: iso(p.updated_at),
+  };
+  return { ...base, versionHash: hashCanonical(base) };
+}
+
+export function normalizeCalendarEvent(e: CanvasCalendarEvent, origin: string) {
+  const desc = e.description ? htmlToSafeText(e.description, { baseOrigin: origin }).text : null;
+  const allDayDate =
+    e.all_day && e.all_day_date && isValidDateOnly(e.all_day_date) ? e.all_day_date : null;
+  const base = {
+    externalId: e.id,
+    title: e.title.slice(0, 1024),
+    descriptionText: desc ? desc.slice(0, 5000) : null,
+    startAt: iso(e.start_at),
+    endAt: iso(e.end_at),
+    allDay: Boolean(e.all_day),
+    allDayDate,
+    htmlUrl: sameOriginHttps(e.html_url, origin),
+  };
+  return { ...base, versionHash: hashCanonical(base) };
+}
+
 export async function runCanvasSync(
   deps: CanvasSyncDeps,
   input: {
@@ -153,6 +198,8 @@ export async function runCanvasSync(
     assignmentsFetched: 0,
     assignmentsUpserted: 0,
     assignmentsUnavailable: 0,
+    coursePages: 0,
+    calendarItems: 0,
     pagesFetched: 0,
   };
 
@@ -335,7 +382,135 @@ export async function runCanvasSync(
       );
       c.assignmentsUpserted += result.upserted;
       c.assignmentsUnavailable += result.unavailable;
+
+      // ---- course pages (course material): complete scan per course ----
+      const stagedPages: CanvasWikiPage[] = [];
+      let pageToken: string | undefined;
+      let pageCount = 0;
+      let pagesOff = false;
+      do {
+        await checkpoint();
+        let page;
+        try {
+          page = await client.listPages(course.id, pageToken);
+        } catch (e) {
+          // The course's Pages tool is turned off (or hidden from students): no pages.
+          if (e instanceof ProviderError && e.kind === "not_found") {
+            pagesOff = true;
+            break;
+          }
+          throw e;
+        }
+        c.pagesFetched++;
+        stagedPages.push(...canvasWikiPageListSchema.parse(page.items));
+        pageToken = page.next;
+        if (++pageCount > MAX_PAGES) throw new ProviderError("fatal", "too_many_pages");
+      } while (pageToken);
+      const visible = pagesOff
+        ? []
+        : stagedPages.filter((p) => p.published !== false && p.locked_for_user !== true);
+      const normalizedPages = visible.map((p) => normalizeCoursePage(p, origin));
+      const pagesSyncedAt = clock.now();
+      await db.$transaction(
+        async (tx) => {
+          for (const n of normalizedPages) {
+            await tx.coursePage.upsert({
+              where: {
+                integrationId_externalId: {
+                  integrationId: integration.id,
+                  externalId: n.externalId,
+                },
+              },
+              create: {
+                ...n,
+                userId: input.userId,
+                integrationId: integration.id,
+                courseId,
+                syncedAt: pagesSyncedAt,
+              },
+              update: { ...n, courseId, available: true, syncedAt: pagesSyncedAt },
+            });
+          }
+          await tx.coursePage.updateMany({
+            where: {
+              userId: input.userId,
+              courseId,
+              available: true,
+              externalId: { notIn: normalizedPages.map((n) => n.externalId) },
+            },
+            data: { available: false },
+          });
+        },
+        { timeout: 60_000 },
+      );
+      c.coursePages += normalizedPages.length;
     }
+
+    // ---- calendar events for available courses (test dates), bounded window ----
+    const now2 = clock.now();
+    const windowStart = new Date(now2.getTime() - CALENDAR_PAST_DAYS * 86_400_000);
+    const windowEnd = new Date(now2.getTime() + CALENDAR_FUTURE_DAYS * 86_400_000);
+    const available = [...courseIds.keys()];
+    const stagedEvents: CanvasCalendarEvent[] = [];
+    for (let i = 0; i < available.length; i += 10) {
+      const batch = available.slice(i, i + 10);
+      let eventToken: string | undefined;
+      let eventPages = 0;
+      do {
+        await checkpoint();
+        const page = await client.listCalendarEvents(
+          batch,
+          { start: windowStart.toISOString(), end: windowEnd.toISOString() },
+          eventToken,
+        );
+        c.pagesFetched++;
+        stagedEvents.push(...canvasCalendarEventListSchema.parse(page.items));
+        eventToken = page.next;
+        if (++eventPages > MAX_PAGES) throw new ProviderError("fatal", "too_many_pages");
+      } while (eventToken);
+    }
+    const events = stagedEvents
+      .filter((e) => e.workflow_state !== "deleted")
+      .map((e) => {
+        const courseExternal = /^course_(\d{1,20})$/.exec(e.context_code ?? "")?.[1];
+        const courseId = courseExternal ? courseIds.get(courseExternal) : undefined;
+        return courseId ? { courseId, ...normalizeCalendarEvent(e, origin) } : null;
+      })
+      .filter((e): e is NonNullable<typeof e> => e !== null);
+    const eventsSyncedAt = clock.now();
+    await db.$transaction(
+      async (tx) => {
+        for (const e of events) {
+          const { allDayDate, ...rest } = e;
+          const data = {
+            ...rest,
+            allDayDate: allDayDate ? dateOnlyToDbDate(allDayDate) : null,
+            available: true,
+            syncedAt: eventsSyncedAt,
+          };
+          await tx.calendarItem.upsert({
+            where: {
+              integrationId_externalId: { integrationId: integration.id, externalId: e.externalId },
+            },
+            create: { ...data, userId: input.userId, integrationId: integration.id },
+            update: data,
+          });
+        }
+        // Complete scan of the window: events in it that no longer appear are unavailable.
+        await tx.calendarItem.updateMany({
+          where: {
+            userId: input.userId,
+            integrationId: integration.id,
+            available: true,
+            startAt: { gte: windowStart, lte: windowEnd },
+            externalId: { notIn: events.map((e) => e.externalId) },
+          },
+          data: { available: false },
+        });
+      },
+      { timeout: 60_000 },
+    );
+    c.calendarItems = events.length;
 
     const finishedAt = clock.now();
     await db.$transaction([

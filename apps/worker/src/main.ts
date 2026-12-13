@@ -7,14 +7,13 @@ import { ConfigError, getEnv } from "@scholar/config";
 import { createPrismaClient } from "@scholar/db";
 import {
   aiAvailabilityFromEnv,
-  canvasOAuthFromEnv,
+  canvasTokenFromEnv,
   expireDueProposals,
   googleTasksOAuthFromEnv,
   keyringFromEnv,
 } from "@scholar/services";
 import { AiProviderError, createAnthropicProvider, type AiProvider } from "@scholar/ai";
 import { createMockAiProvider } from "@scholar/testing";
-import { createGuardedFetch } from "@scholar/security";
 import { systemClock } from "@scholar/domain";
 import { createLogger } from "@scholar/security";
 import { createCanvasClientFactory, createGoogleTasksClientFactory } from "./client-factory.ts";
@@ -50,19 +49,11 @@ const clientFor = createGoogleTasksClientFactory({
       ? { db, keyring, fetch: (url, init) => fetch(url, init), oauth }
       : undefined,
 });
-const canvasOAuth = canvasOAuthFromEnv(env);
+const canvasToken = canvasTokenFromEnv(env);
 const canvasClientFor = createCanvasClientFactory({
   integrationsMode: env.integrationsMode,
   clock,
-  live:
-    canvasOAuth && keyring
-      ? {
-          db,
-          keyring,
-          oauth: canvasOAuth,
-          fetch: createGuardedFetch({ allowedOrigins: [canvasOAuth.origin] }),
-        }
-      : undefined,
+  live: canvasToken ? { config: canvasToken } : undefined,
 });
 const ai = aiAvailabilityFromEnv(env);
 /**

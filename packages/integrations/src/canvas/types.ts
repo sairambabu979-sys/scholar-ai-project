@@ -58,7 +58,41 @@ export const canvasAssignmentSchema = z.object({
 });
 export type CanvasAssignment = z.infer<typeof canvasAssignmentSchema>;
 
+export const canvasProfileSchema = z.object({
+  id,
+  name: z.string().max(512).nullable().optional(),
+});
+
+/** A Canvas wiki page as listed for a student (`include[]=body` may be ignored by the server). */
+export const canvasWikiPageSchema = z.object({
+  page_id: id,
+  url: z.string().max(512),
+  title: z.string().max(1024).default(""),
+  body: z.string().max(2_000_000).nullable().optional(),
+  updated_at: isoOrNull,
+  published: z.boolean().nullable().optional(),
+  locked_for_user: z.boolean().nullable().optional(),
+  html_url: z.string().max(2048).nullable().optional(),
+});
+export type CanvasWikiPage = z.infer<typeof canvasWikiPageSchema>;
+
+export const canvasCalendarEventSchema = z.object({
+  id,
+  title: z.string().max(1024).default(""),
+  description: z.string().max(1_000_000).nullable().optional(),
+  start_at: isoOrNull,
+  end_at: isoOrNull,
+  all_day: z.boolean().nullable().optional(),
+  all_day_date: z.string().max(32).nullable().optional(),
+  context_code: z.string().max(64).nullable().optional(),
+  html_url: z.string().max(2048).nullable().optional(),
+  workflow_state: z.string().max(64).nullable().optional(),
+});
+export type CanvasCalendarEvent = z.infer<typeof canvasCalendarEventSchema>;
+
 export const canvasCoursePageSchema = z.array(canvasCourseSchema).max(500);
+export const canvasWikiPageListSchema = z.array(canvasWikiPageSchema).max(500);
+export const canvasCalendarEventListSchema = z.array(canvasCalendarEventSchema).max(500);
 export const canvasAssignmentPageSchema = z.array(canvasAssignmentSchema).max(500);
 
 export interface Page<T> {
@@ -69,10 +103,18 @@ export interface Page<T> {
 
 /**
  * Read-only Canvas client. Implementations: labelled mock (packages/testing) and the live
- * OAuth client. There is no method that submits, answers, messages or modifies anything.
+ * personal-token client. There is no method that submits, answers, messages or modifies
+ * anything, and the live transport refuses any method but GET.
  */
 export interface CanvasReadClient {
   readonly mode: "mock" | "live";
+  getProfile(): Promise<unknown>;
   listCourses(next?: string): Promise<Page<unknown>>;
   listAssignments(courseExternalId: string, next?: string): Promise<Page<unknown>>;
+  listPages(courseExternalId: string, next?: string): Promise<Page<unknown>>;
+  listCalendarEvents(
+    courseExternalIds: string[],
+    window: { start: string; end: string },
+    next?: string,
+  ): Promise<Page<unknown>>;
 }

@@ -8,10 +8,14 @@ import { cancelJobsForIntegration, recordAudit, type Db } from "@scholar/db";
 import type { Clock } from "@scholar/domain";
 import { revokeToken, type FetchLike } from "@scholar/integrations";
 import type { Keyring } from "@scholar/security";
-import { revokeCanvasEnvelope } from "./canvas-connection.ts";
 import { openTokens } from "./token-store.ts";
 
-export type RevocationOutcome = "revoked" | "failed" | "no_credentials" | "not_applicable";
+/**
+ * `token_kept_by_owner`: Canvas uses the owner's personal token, which Scholar AI never stored
+ * and cannot delete; only the owner can delete it in Canvas.
+ */
+export type RevocationOutcome =
+  "revoked" | "failed" | "no_credentials" | "not_applicable" | "token_kept_by_owner";
 
 export interface DisconnectDeps {
   db: Db;
@@ -78,20 +82,10 @@ export async function disconnectIntegrationWithRevocation(
   const { integration, envelope } = result;
   let revocation: RevocationOutcome;
   if (integration.mode === "mock") revocation = "not_applicable";
+  else if (integration.provider === "canvas") revocation = "token_kept_by_owner";
   else if (!envelope) revocation = "no_credentials";
   else if (!deps.keyring) revocation = "failed";
-  else if (integration.provider === "canvas") {
-    revocation = integration.baseUrl
-      ? await revokeCanvasEnvelope({
-          keyring: deps.keyring,
-          fetch: deps.fetchFor("canvas", integration.baseUrl),
-          origin: integration.baseUrl,
-          userId: input.userId,
-          integrationId: integration.id,
-          sealedPayload: envelope.sealedPayload,
-        })
-      : "failed";
-  } else {
+  else {
     try {
       const t = openTokens(deps.keyring, input.userId, integration.id, envelope.sealedPayload);
       revocation = await revokeToken({

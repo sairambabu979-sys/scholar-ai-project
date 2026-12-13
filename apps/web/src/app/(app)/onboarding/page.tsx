@@ -9,18 +9,18 @@ import { FinishOnboardingButton } from "@/components/finish-onboarding-button";
 export const dynamic = "force-dynamic";
 
 export default async function OnboardingPage(props: {
-  searchParams: Promise<{ google?: string; canvas?: string; reason?: string }>;
+  searchParams: Promise<{ google?: string; reason?: string }>;
 }) {
   const user = await requirePageUser();
   const state = await loadAccountState(user.id);
   const { profile, activeGoogle } = state;
-  const { google, canvas, reason } = await props.searchParams;
+  const { google, reason } = await props.searchParams;
   const hasSelection = Boolean(activeGoogle?.taskLists.some((l) => l.selected));
 
   return (
     <>
       <h1>Set up Scholar AI</h1>
-      <GoogleCallbackNotice google={google} canvas={canvas} reason={reason} />
+      <GoogleCallbackNotice google={google} reason={reason} />
       <ol className="steps stack">
         <li>
           <section className="card" aria-labelledby="tz-heading">

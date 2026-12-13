@@ -369,11 +369,54 @@ them single-owner and local and gives the owner what they need to run the real-a
 
 ## Phase 6 — Canvas personal-token read
 
-- [ ] Token-mode Canvas client: GET-only transport, endpoint allowlist, guarded fetch
-- [ ] Courses, assignments with own submission state, calendar events, course pages
-- [ ] Canvas OAuth routes, token envelopes and developer-key config removed
-- [ ] Tests: non-GET and foreign-host requests never leave the process; token never logged
-- [ ] **Owner smoke test with their Canvas token — owner action**
+Built on branch `claude/phase-6-canvas-token` (stacked on Phase 5). Verified against synthetic
+Canvas data and the fake Canvas HTTP API, now authenticated with a personal token. **No request
+has been made to the school's Canvas** — that needs the owner's token.
+
+- [x] GET-only transport (`packages/integrations/src/canvas/read-only.ts`): any method other
+      than GET, any body, other hosts, plain http, URL credentials, endpoints outside a
+      5-entry allowlist, and `_method` / `access_token` / `include[]=read_status` are refused
+      before network I/O; `LiveCanvasClient` cannot be built without it
+- [x] Token client: `CANVAS_BASE_URL` + `CANVAS_ACCESS_TOKEN` from `.env.local`; the token is
+      read at request time, sent only as a bearer header to that origin (guarded fetch, DNS
+      checks, no redirects), never stored, logged, shown or put in a URL; a 401 is final
+      (`canvas_token_rejected` → "Canvas rejected your token")
+- [x] Connect verifies the token with `GET /api/v1/users/self`, records the owner's Canvas
+      account, retires synthetic Canvas data, queues the first sync; disconnect stops use and
+      says the token must be deleted in Canvas (`token_kept_by_owner`)
+- [x] Sync adds course pages (restricted plain text, published and unlocked only; Pages tool off
+      → no pages) and calendar events for −14/+180 days in batches of 10 courses; both mark
+      missing records unavailable after a complete scan (migration `phase6_canvas_token`)
+- [x] Canvas OAuth removed: developer-key config, OAuth routes and callback, token envelopes for
+      Canvas, refresh/revoke code, OAuth fake endpoints and tests
+- [x] `npm run doctor` reports Canvas without printing the token; setup guide section 4;
+      `PROVIDER_ACCESS.md` endpoint inventory
+- [x] e2e harness fix (root cause found): consecutive `next dev` starts reusing the on-disk
+      Turbopack dev cache put the browser in an endless reload loop (reproduced: alternate
+      runs looped; with `turbopackFileSystemCacheForDev: false` three consecutive runs passed).
+      The flag is in `next.config.ts`, so it also protects the owner's `npm run dev` restarts.
+      Playwright no longer reuses stray servers and shuts the dev server down gracefully.
+- [ ] **Owner smoke test with their Canvas token — owner action** (school policy first)
+
+### Phase 6 gate
+
+| Gate                                                   | Status           | Evidence                                                                 |
+| ------------------------------------------------------ | ---------------- | ------------------------------------------------------------------------ |
+| Non-GET never leaves the process (S06)                 | [x]              | `canvas-read-only.test.ts`; fake records only GETs across a full sync    |
+| Foreign host / redirect refused before the token (S07) | [x]              | Unit + `canvas-live` integration tests                                   |
+| Token in no log, row or URL (S08)                      | [x]              | `canvas-live`: every table and all log lines scanned for the token       |
+| Rejected token is honest; Tasks keep working (S09)     | [x]              | Connect → `token_rejected`; mid-sync → needs reconnect after one request |
+| Reads the owner's real courses                         | **owner action** | Needs the owner's token on their machine                                 |
+
+### Phase 6 verification log (2026-12-12, local container, PostgreSQL 16)
+
+| Check                                          | Result                                      |
+| ---------------------------------------------- | ------------------------------------------- |
+| `npm run lint` / `type-check` / `format:check` | pass                                        |
+| `npm test` (unit)                              | 124 passed                                  |
+| `npm run test:integration`                     | 106 passed                                  |
+| `npm run test:e2e` (mock mode)                 | 21 passed in 2 consecutive full runs        |
+| Real Canvas                                    | **not contacted** — needs the owner's token |
 
 ## Phase 7 — Course modes and assignment help
 

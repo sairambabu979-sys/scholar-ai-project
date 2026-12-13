@@ -43,7 +43,12 @@ mark reviewed, or download as Markdown. Nothing is ever submitted to Canvas.
 setup guide. Verified in tests; the real-account check is yours to run
 ([`docs/GOOGLE_SMOKE_TEST.md`](docs/GOOGLE_SMOKE_TEST.md)).
 
-Coming next (plan v2): Canvas with your personal token, per-course AI modes, test prep. See
+**Phase 6 (Canvas with your personal token)** — reads your courses, assignments, course pages
+and calendar with a token you keep in `.env.local`. Only read (`GET`) requests can leave the
+app; the token is never stored, logged or shared. Tested against a fake Canvas; your own check
+needs your token ([`docs/LOCAL_SETUP.md`](docs/LOCAL_SETUP.md) section 4).
+
+Coming next (plan v2): per-course AI modes and test prep. See
 [`docs/PROVIDER_ACCESS.md`](docs/PROVIDER_ACCESS.md) for the external prerequisites.
 
 ## Quick start (local, mock mode)

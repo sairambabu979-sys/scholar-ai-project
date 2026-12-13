@@ -75,8 +75,12 @@ export default defineConfig({
       url: `${APP_URL}/api/health`,
       env: serverEnv,
       timeout: 180_000,
-      reuseExistingServer: !process.env.CI,
+      // Never reuse a server left running from an earlier run: a stale dev server hot-reloads
+      // while files change and makes sign-in and redirects flaky. A busy port fails loudly.
+      reuseExistingServer: false,
       stdout: "pipe",
+      // Stop the Next.js server process itself, not just the npx wrapper.
+      gracefulShutdown: { signal: "SIGTERM", timeout: 10_000 },
     },
     {
       command: "npx tsx apps/worker/src/main.ts",

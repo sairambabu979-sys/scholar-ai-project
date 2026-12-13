@@ -90,10 +90,33 @@ with `npm run worker:start` in a second terminal. Production mode requires the l
 above (`AUTH_SECRET`, `TOKEN_ENCRYPTION_KEY_BASE64`, `AUTH_ALLOWED_EMAILS`) and refuses mock
 mode.
 
-## 4. Keep it safe
+## 4. Connect your Canvas (optional)
+
+Scholar AI reads Canvas with **your own personal access token**. First check that your school
+allows students to create one for their own use.
+
+1. In Canvas: **Account → Settings → Approved integrations → + New access token**. Name it
+   "Scholar AI" and **set an expiry date**. Copy the token (Canvas shows it only once).
+2. In `.env.local`:
+
+   ```dotenv
+   CANVAS_BASE_URL=https://<your school>.instructure.com
+   CANVAS_ACCESS_TOKEN=<the token>
+   ```
+
+3. Run `npm run doctor`, restart both processes, then press **Connect Canvas** in Setup or
+   Settings.
+
+The token can do anything your account can, including submitting work. Scholar AI's Canvas
+code refuses every request except a short list of read-only `GET`s, never stores the token,
+and never sends it anywhere but your school's Canvas. When the token expires, Canvas shows
+**Canvas rejected your token**: make a new one, replace it in `.env.local` and restart. To stop
+completely, press **Disconnect** and delete the token in Canvas.
+
+## 5. Keep it safe
 
 - `.env.local` holds your secrets. It is git-ignored; never paste it anywhere.
-- Scholar AI only ever reads Google Tasks (`tasks.readonly`).
+- Scholar AI only ever reads Google Tasks (`tasks.readonly`) and Canvas (`GET` only).
 - No AI request runs without your approval, and no real AI model is called until you add an
   `ANTHROPIC_API_KEY` yourself.
 

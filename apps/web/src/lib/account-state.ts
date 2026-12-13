@@ -10,7 +10,7 @@ import {
 import { syncFreshness } from "@scholar/domain";
 import { db } from "./db";
 import { serverEnv } from "./server-env";
-import { canvasAvailability, canvasConnectionDeps } from "./services";
+import { canvasAvailability, canvasOrigin } from "./services";
 
 /** Everything the authenticated pages need about the owner's account, owner-scoped. */
 export async function loadAccountState(userId: string) {
@@ -52,7 +52,7 @@ export async function loadAccountState(userId: string) {
     activeCanvas,
     canvasCourseCount: courses.filter((c) => c.available).length,
     canvasAvailability: canvasAvailability(),
-    canvasOrigin: canvasConnectionDeps()?.oauth.origin ?? null,
+    canvasOrigin: canvasOrigin(),
     now,
   };
 }

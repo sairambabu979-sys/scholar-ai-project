@@ -1,166 +1,233 @@
+/**
+ * Canvas with the owner's personal access token, against the fake Canvas HTTP API
+ * (plan v2 S06–S09). Proves: GET only, the token goes only to the configured origin and is
+ * never stored, logged or put in a URL, a rejected token is reported honestly, and Tasks and
+ * manual details keep working regardless.
+ */
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { createHash } from "node:crypto";
-import { open } from "@scholar/security";
-import {
-  completeCanvasConnection,
-  disconnectIntegrationWithRevocation,
-  startCanvasConnection,
-  tokenAad,
-} from "@scholar/services";
+import { connectCanvasWithToken, disconnectIntegrationWithRevocation } from "@scholar/services";
+import { createLogger } from "@scholar/security";
+import { MALICIOUS_PAGE_TEXT, MOCK_CANVAS_ORIGIN } from "@scholar/testing";
 import { runCanvasSync } from "../../apps/worker/src/handlers/canvas-sync.ts";
 import { createUser, resetDatabase, silentLogger, testDb } from "../support/db-helpers.ts";
-import { liveCanvas } from "../support/canvas-fixtures.ts";
+import { liveCanvas, SYNTHETIC_CANVAS_TOKEN } from "../support/canvas-fixtures.ts";
 
 const db = testDb();
 afterAll(() => db.$disconnect());
 beforeEach(() => resetDatabase(db));
 
-async function connected() {
-  const h = liveCanvas(db);
+async function connected(h = liveCanvas(db)) {
   const user = await createUser(db, `l${Math.random()}@scholar.example`);
-  const { authorizationUrl } = await startCanvasConnection(h.deps, {
-    userId: user.id,
-    sessionId: "s",
-    returnPath: "/onboarding",
-  });
-  const u = new URL(authorizationUrl);
-  const state = u.searchParams.get("state")!;
-  const stateHash = createHash("sha256").update(state).digest("hex");
-  const row = await db.oAuthState.findUniqueOrThrow({ where: { stateHash } });
-  const verifier = open(h.keyring, row.sealedCodeVerifier, `oauth_state:canvas:${stateHash}`);
-  const code = h.fake.approve(verifier);
-  const r = await completeCanvasConnection(h.deps, {
-    userId: user.id,
-    sessionId: "s",
-    state,
-    code,
-    error: null,
-  });
-  return { h, user, r, authorizationUrl: u, state, code };
+  const r = await connectCanvasWithToken(h.deps, { userId: user.id });
+  if (!r.ok) throw new Error(`connect failed: ${r.reason}`);
+  return { h, user, r };
 }
 
-describe("Canvas OAuth on the configured institution host (fake Canvas)", () => {
-  it("authorizes on the configured origin with read-only scopes and seals tokens", async () => {
-    const { h, user, r, authorizationUrl } = await connected();
-    expect(authorizationUrl.origin + authorizationUrl.pathname).toBe(
-      "https://canvas.school.example/login/oauth2/auth",
+const syncDeps = (h: ReturnType<typeof liveCanvas>, logger = silentLogger) => ({
+  db,
+  clock: h.clock,
+  logger,
+  clientFor: h.clientFor,
+});
+
+/** Every row of every application table, as text, that contains `needle`. */
+async function rowsContaining(needle: string): Promise<string[]> {
+  const tables = await db.$queryRaw<Array<{ table_name: string }>>`
+    SELECT table_name FROM information_schema.tables
+    WHERE table_schema = 'public' AND table_type = 'BASE TABLE'`;
+  const hits: string[] = [];
+  for (const { table_name } of tables) {
+    const rows = await db.$queryRawUnsafe<Array<{ n: bigint }>>(
+      `SELECT count(*) AS n FROM "${table_name}" t WHERE t::text LIKE $1`,
+      `%${needle}%`,
     );
-    expect(
-      authorizationUrl.searchParams
-        .get("scope")!
-        .split(" ")
-        .every((s) => s.startsWith("url:GET|")),
-    ).toBe(true);
-    expect(r.ok).toBe(true);
-    if (!r.ok) return;
+    if (Number(rows[0]?.n ?? 0) > 0) hits.push(table_name);
+  }
+  return hits;
+}
+
+describe("Canvas with a personal access token (fake Canvas)", () => {
+  it("verifies the token by reading the owner's profile and stores no credential", async () => {
+    const { h, user, r } = await connected();
+    expect(h.fake.calls.map((c) => [c.method, new URL(c.url).pathname])).toEqual([
+      ["GET", "/api/v1/users/self"],
+    ]);
     const integration = await db.integration.findUniqueOrThrow({ where: { id: r.integrationId } });
     expect(integration).toMatchObject({
       provider: "canvas",
       mode: "live",
-      baseUrl: "https://canvas.school.example",
-      externalAccountId: "canvas:https://canvas.school.example:4242",
+      status: "active",
+      baseUrl: MOCK_CANVAS_ORIGIN,
+      externalAccountId: "canvas:4242",
+      config: { auth: "personal_token" },
     });
-    const env = await db.tokenEnvelope.findUniqueOrThrow({
-      where: { integrationId: r.integrationId },
+    expect(await db.tokenEnvelope.count({ where: { userId: user.id } })).toBe(0);
+    const job = await db.job.findUniqueOrThrow({ where: { id: r.jobId } });
+    expect(job.kind).toBe("canvas.sync");
+    expect(await rowsContaining(SYNTHETIC_CANVAS_TOKEN)).toEqual([]);
+  });
+
+  it("reports a rejected token and creates nothing (S09)", async () => {
+    const h = liveCanvas(db);
+    h.fake.rejectToken = true;
+    const user = await createUser(db, "reject@scholar.example");
+    const r = await connectCanvasWithToken(h.deps, { userId: user.id });
+    expect(r).toEqual({ ok: false, reason: "token_rejected" });
+    expect(await db.integration.count({ where: { userId: user.id } })).toBe(0);
+    expect(h.fake.calls).toHaveLength(1);
+  });
+
+  it("syncs courses, assignments, pages and test dates using GET only (S06)", async () => {
+    const { h, user, r } = await connected();
+    const lines: string[] = [];
+    const logger = createLogger({}, "debug", (line) => lines.push(line));
+    const summary = await runCanvasSync(syncDeps(h, logger), {
+      userId: user.id,
+      integrationId: r.integrationId,
+      trigger: "initial",
     });
-    expect(JSON.stringify(env)).not.toMatch(/canvas-access-|canvas-refresh-/);
-    const payload = JSON.parse(
-      open(h.keyring, env.sealedPayload, tokenAad(user.id, r.integrationId, "canvas")),
-    );
-    expect(payload.refreshToken).toMatch(/^canvas-refresh-/);
-    // A Google-bound AAD cannot open a Canvas envelope.
-    expect(() =>
-      open(h.keyring, env.sealedPayload, tokenAad(user.id, r.integrationId, "google_tasks")),
-    ).toThrow();
+    expect(summary.status).toBe("succeeded");
+    expect(await db.course.count({ where: { userId: user.id, available: true } })).toBe(4);
+    expect(await db.assignment.count({ where: { userId: user.id } })).toBeGreaterThan(0);
+
+    const pages = await db.coursePage.findMany({
+      where: { userId: user.id },
+      orderBy: { title: "asc" },
+    });
+    expect(pages.map((p) => p.title)).toEqual([
+      "Argument structure (synthetic)",
+      "Eigenvalues (synthetic)",
+      "Lab safety notes (synthetic)",
+      "Unit 3: Enzymes (synthetic)",
+      "Unit 4: Cellular respiration (synthetic)",
+    ]);
+    const safety = pages.find((p) => p.slug === "lab-safety-notes")!;
+    expect(safety.bodyText).toContain(MALICIOUS_PAGE_TEXT); // stored as inert content
+    expect(safety.bodyText).not.toContain("<script");
+    expect(safety.bodyText).not.toContain("alert(1)");
+
+    const events = await db.calendarItem.findMany({
+      where: { userId: user.id },
+      orderBy: { startAt: "asc" },
+    });
+    expect(events.map((e) => e.title)).toEqual([
+      "ENG 102 Peer review workshop",
+      "BIO 110 Unit 4 Test",
+      "MATH 221 Midterm Exam",
+    ]);
+
+    // Every request was a GET to the configured origin with redirects refused, the token only
+    // in the Authorization header, never in a URL.
+    expect(h.fake.calls.length).toBeGreaterThan(5);
+    for (const c of h.fake.calls) {
+      expect(c.method).toBe("GET");
+      expect(new URL(c.url).origin).toBe(MOCK_CANVAS_ORIGIN);
+      expect(c.redirect).toBe("error");
+      expect(c.url).not.toContain(SYNTHETIC_CANVAS_TOKEN);
+      expect(c.authorization).toBe(`Bearer ${SYNTHETIC_CANVAS_TOKEN}`);
+    }
+    // S08: the token is in no log line and no database row.
+    expect(lines.length).toBeGreaterThan(0);
+    expect(lines.join("\n")).not.toContain(SYNTHETIC_CANVAS_TOKEN);
+    expect(await rowsContaining(SYNTHETIC_CANVAS_TOKEN)).toEqual([]);
   });
 
-  it("rejects replayed states and states issued for another provider (A02)", async () => {
-    const { h, user, state, code } = await connected();
-    expect(
-      await completeCanvasConnection(h.deps, {
-        userId: user.id,
-        sessionId: "s",
-        state,
-        code,
-        error: null,
-      }),
-    ).toMatchObject({ ok: false, reason: "invalid_state" });
-  });
-
-  it("syncs through the live client: Link pagination, own submissions only, nothing written to Canvas", async () => {
+  it("refuses a foreign pagination link before sending the token there (S07)", async () => {
     const { h, user, r } = await connected();
-    if (!r.ok) throw new Error(r.reason);
-    const s = await runCanvasSync(
-      { db, clock: h.clock, logger: silentLogger, clientFor: h.clientFor },
-      { userId: user.id, integrationId: r.integrationId, trigger: "initial" },
-    );
-    expect(s).toMatchObject({ status: "succeeded", courses: 4, assignmentsFetched: 9 });
-    const api = h.fake.calls.filter((c) => c.url.includes("/api/v1/"));
-    expect(api.every((c) => c.method === "GET" && c.redirect === "error")).toBe(true);
-    expect(api.some((c) => c.url.includes("page=2"))).toBe(true);
-    expect(api.every((c) => !c.url.includes("read_status"))).toBe(true);
-  });
-
-  it("refuses a foreign pagination link and commits nothing from that scan (A16)", async () => {
-    const { h, user, r } = await connected();
-    if (!r.ok) throw new Error(r.reason);
     h.fake.foreignNextLink = true;
     await expect(
-      runCanvasSync(
-        { db, clock: h.clock, logger: silentLogger, clientFor: h.clientFor },
-        { userId: user.id, integrationId: r.integrationId, trigger: "manual" },
-      ),
+      runCanvasSync(syncDeps(h), {
+        userId: user.id,
+        integrationId: r.integrationId,
+        trigger: "manual",
+      }),
     ).rejects.toMatchObject({ code: "canvas_foreign_url_refused" });
-    expect(
-      h.fake.calls.every((c) => new URL(c.url).origin === "https://canvas.school.example"),
-    ).toBe(true);
-    expect(await db.course.count()).toBe(0);
+    expect(h.fake.calls.every((c) => new URL(c.url).origin === MOCK_CANVAS_ORIGIN)).toBe(true);
+    expect(await db.course.count({ where: { userId: user.id } })).toBe(0);
   });
 
-  it("records 'unavailable' when the developer key ignores include[]=submission", async () => {
+  it("refuses a redirect instead of following it", async () => {
     const { h, user, r } = await connected();
-    if (!r.ok) throw new Error(r.reason);
+    h.fake.redirectApi = true;
+    await expect(
+      runCanvasSync(syncDeps(h), {
+        userId: user.id,
+        integrationId: r.integrationId,
+        trigger: "manual",
+      }),
+    ).rejects.toMatchObject({ kind: "fatal" });
+  });
+
+  it("records honest gaps: ignored page bodies and ignored submission includes", async () => {
+    const { h, user, r } = await connected();
+    h.fake.ignorePageBodies = true;
     h.fake.ignoreSubmissionInclude = true;
-    await runCanvasSync(
-      { db, clock: h.clock, logger: silentLogger, clientFor: h.clientFor },
-      { userId: user.id, integrationId: r.integrationId, trigger: "manual" },
-    );
-    const statuses = await db.submissionSnapshot.findMany({ select: { status: true } });
-    expect(statuses.length).toBe(9);
-    expect(statuses.every((x) => x.status === "unavailable")).toBe(true);
+    await runCanvasSync(syncDeps(h), {
+      userId: user.id,
+      integrationId: r.integrationId,
+      trigger: "initial",
+    });
+    const page = await db.coursePage.findFirstOrThrow({ where: { userId: user.id } });
+    expect(page.bodyText).toBeNull();
+    const snap = await db.submissionSnapshot.findFirstOrThrow({ where: { userId: user.id } });
+    expect(snap.status).toBe("unavailable");
   });
 
-  it("refreshes an expired token once and continues", async () => {
+  it("a token rejected mid-sync marks the connection for reconnect without retrying (S09)", async () => {
     const { h, user, r } = await connected();
-    if (!r.ok) throw new Error(r.reason);
-    h.fake.expireAccessTokens();
-    const s = await runCanvasSync(
-      { db, clock: h.clock, logger: silentLogger, clientFor: h.clientFor },
-      { userId: user.id, integrationId: r.integrationId, trigger: "manual" },
-    );
-    expect(s.status).toBe("succeeded");
+    h.fake.rejectToken = true;
+    const before = h.fake.calls.length;
+    await expect(
+      runCanvasSync(syncDeps(h), {
+        userId: user.id,
+        integrationId: r.integrationId,
+        trigger: "manual",
+      }),
+    ).rejects.toMatchObject({ kind: "auth" });
+    expect(h.fake.calls.length - before).toBe(1);
     expect(
-      h.fake.calls.filter((c) => c.url.endsWith("/login/oauth2/token") && c.method === "POST"),
-    ).toHaveLength(2); // exchange + one refresh
+      await db.integration.findUniqueOrThrow({ where: { id: r.integrationId } }),
+    ).toMatchObject({
+      status: "needs_reconnect",
+      lastErrorCode: "canvas_token_rejected",
+    });
   });
 
-  it("disconnect erases credentials and revokes at the configured Canvas host", async () => {
+  it("never uses the token against an integration recorded for another origin", async () => {
     const { h, user, r } = await connected();
-    if (!r.ok) throw new Error(r.reason);
+    await db.integration.update({
+      where: { id: r.integrationId },
+      data: { baseUrl: "https://other-school.example" },
+    });
+    const before = h.fake.calls.length;
+    await expect(
+      runCanvasSync(syncDeps(h), {
+        userId: user.id,
+        integrationId: r.integrationId,
+        trigger: "manual",
+      }),
+    ).rejects.toMatchObject({ code: "canvas_origin_mismatch" });
+    expect(h.fake.calls.length).toBe(before);
+  });
+
+  it("disconnect stops using the token and says the owner must delete it in Canvas", async () => {
+    const { h, user, r } = await connected();
+    const before = h.fake.calls.length;
     const out = await disconnectIntegrationWithRevocation(
       {
         db,
-        keyring: h.keyring,
+        keyring: null,
+        fetchFor: () => {
+          throw new Error("no network call expected");
+        },
         clock: h.clock,
-        fetchFor: (provider, origin) =>
-          provider === "canvas" && origin === h.oauth.origin
-            ? h.fake.fetch
-            : () => Promise.reject(new Error("wrong host")),
       },
-      { userId: user.id, integrationId: r.integrationId, deleteCachedData: true },
+      { userId: user.id, integrationId: r.integrationId, deleteCachedData: false },
     );
-    expect(out?.revocation).toBe("revoked");
-    expect(h.fake.revoked[0]).toMatch(/^canvas-access-/);
-    expect(await db.tokenEnvelope.count()).toBe(0);
+    expect(out?.revocation).toBe("token_kept_by_owner");
+    expect(h.fake.calls.length).toBe(before);
+    expect(
+      (await db.integration.findUniqueOrThrow({ where: { id: r.integrationId } })).status,
+    ).toBe("disconnected");
   });
 });

@@ -25,6 +25,12 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   // Do not let the framework write agent instruction files into the repository.
   agentRules: false,
+  experimental: {
+    // Restarting `next dev` with the previous run's on-disk Turbopack cache put the browser into
+    // an endless reload loop (reproduced on consecutive starts; see docs/IMPLEMENTATION_PLAN.md
+    // Phase 6). Start every dev server from a fresh in-memory cache instead.
+    turbopackFileSystemCacheForDev: false,
+  },
   poweredByHeader: false,
   outputFileTracingRoot: repoRoot,
   turbopack: { root: repoRoot },

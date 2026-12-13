@@ -20,14 +20,14 @@ import {
 import {
   aiAvailabilityFromEnv,
   CANVAS_SYNC_JOB,
-  canvasOAuthFromEnv,
+  canvasTokenFromEnv,
+  connectCanvasWithToken,
+  createLiveCanvasClient,
   disconnectIntegrationWithRevocation,
   googleTasksOAuthFromEnv,
   keyringFromEnv,
-  startCanvasConnection,
   startGoogleTasksConnection,
   type AiAvailability,
-  type CanvasConnectionDeps,
   type GoogleConnectionDeps,
   type ReturnPath,
 } from "@scholar/services";
@@ -90,7 +90,7 @@ export function googleConnectionDeps(): GoogleConnectionDeps | null {
 }
 
 export type ConnectResult =
-  | { kind: "connected"; integrationId: string; jobId: string; mode: "mock" }
+  | { kind: "connected"; integrationId: string; jobId: string; mode: "mock" | "live" }
   | { kind: "redirect"; authorizationUrl: string };
 
 export async function connectGoogleTasks(
@@ -145,23 +145,6 @@ export async function disconnect(
   );
 }
 
-/** Live Canvas dependencies, or null when Canvas is not enabled/configured (manual mode). */
-export function canvasConnectionDeps(): CanvasConnectionDeps | null {
-  const env = serverEnv();
-  const keyring = keyringFromEnv(env);
-  const oauth = canvasOAuthFromEnv(env);
-  if (!keyring || !oauth) return null;
-  return {
-    db: db(),
-    keyring,
-    oauth,
-    fetch: createGuardedFetch({ allowedOrigins: [oauth.origin] }),
-    clock: systemClock,
-    appOrigin: env.appOrigin,
-    logger,
-  };
-}
-
 /** AI configuration for this deployment (mock provider in mock mode; never a fallback). */
 export function aiAvailability(): AiAvailability {
   return aiAvailabilityFromEnv(serverEnv());
@@ -178,13 +161,28 @@ export type CanvasAvailability = "mock" | "live" | "unavailable";
 export function canvasAvailability(): CanvasAvailability {
   const env = serverEnv();
   if (env.integrationsMode === "mock") return "mock";
-  return canvasConnectionDeps() ? "live" : "unavailable";
+  return canvasTokenFromEnv(env) ? "live" : "unavailable";
 }
+
+/** The configured Canvas origin (live mode with a token), for display. */
+export function canvasOrigin(): string | null {
+  return canvasTokenFromEnv(serverEnv())?.origin ?? null;
+}
+
+const CANVAS_CONNECT_ERRORS: Record<string, string> = {
+  token_rejected:
+    "Canvas rejected the token in CANVAS_ACCESS_TOKEN (expired, deleted or mistyped). Create a new token in Canvas → Account → Settings → Approved integrations, put it in .env.local and restart Scholar AI.",
+  unreachable:
+    "Could not reach Canvas. Check CANVAS_BASE_URL in .env.local and your internet connection, then try again.",
+  url_policy:
+    "The Canvas address resolved to a private or disallowed network address, so nothing was sent.",
+  unexpected_response:
+    "Canvas answered in an unexpected way. Check that CANVAS_BASE_URL is your school's Canvas address.",
+};
 
 export async function connectCanvas(
   user: SessionUser,
   timezone: string,
-  returnPath: ReturnPath,
   requestId?: string,
 ): Promise<ConnectResult> {
   const availability = canvasAvailability();
@@ -200,20 +198,36 @@ export async function connectCanvas(
     const job = await requestSync(user.id, integration.id, "initial", requestId);
     return { kind: "connected", integrationId: integration.id, jobId: job.id, mode: "mock" };
   }
-  const deps = canvasConnectionDeps();
-  if (availability === "unavailable" || !deps) {
+  const config = canvasTokenFromEnv(serverEnv());
+  if (availability === "unavailable" || !config) {
     throw new ApiError(
       "capability_unavailable",
-      "Canvas connection unavailable: no institution-approved developer key is configured. Use manual assignment details instead.",
+      "Canvas is not set up: add CANVAS_BASE_URL and CANVAS_ACCESS_TOKEN to .env.local and restart. You can still add assignment details by hand.",
     );
   }
-  const { authorizationUrl } = await startCanvasConnection(deps, {
-    userId: user.id,
-    sessionId: user.sessionId,
-    returnPath,
-    requestId,
-  });
-  return { kind: "redirect", authorizationUrl };
+  const result = await connectCanvasWithToken(
+    {
+      db: db(),
+      clock: systemClock,
+      client: createLiveCanvasClient(config),
+      origin: config.origin,
+      logger,
+    },
+    { userId: user.id, requestId },
+  );
+  if (!result.ok) {
+    throw new ApiError(
+      result.reason === "token_rejected" ? "forbidden" : "invalid_request",
+      CANVAS_CONNECT_ERRORS[result.reason] ?? "Canvas connection failed.",
+      result.reason === "unreachable",
+    );
+  }
+  return {
+    kind: "connected",
+    integrationId: result.integrationId,
+    jobId: result.jobId,
+    mode: "live",
+  };
 }
 
 /** Ranked Canvas assignment candidates for an owned task. Never links anything. */

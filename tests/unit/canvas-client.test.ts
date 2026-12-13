@@ -76,7 +76,10 @@ describe("live Canvas client", () => {
     await a.c.listCourses();
     expect(a.refreshed()).toBe(1);
     const b = client([json(401, {}), json(401, {})]);
-    await expect(b.c.listCourses()).rejects.toMatchObject({ kind: "auth" });
+    await expect(b.c.listCourses()).rejects.toMatchObject({
+      kind: "auth",
+      code: "canvas_token_rejected",
+    });
     expect(b.refreshed()).toBe(1);
   });
 

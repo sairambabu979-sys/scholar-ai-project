@@ -109,6 +109,24 @@ export async function runDoctorChecks(deps: DoctorDeps): Promise<DoctorCheck[]> 
     );
   }
 
+  if (env.integrationsMode === "live") {
+    checks.push(
+      env.canvas.configured
+        ? {
+            status: "ok",
+            title: `Canvas: personal token set for ${env.canvas.origin}`,
+            detail:
+              "Scholar AI only sends read (GET) requests to this address and never stores the token. Press Connect Canvas in the app to verify it.",
+          }
+        : {
+            status: "info",
+            title: "Canvas not set up (optional)",
+            detail:
+              "Add CANVAS_BASE_URL and CANVAS_ACCESS_TOKEN to .env.local to read your courses.",
+          },
+    );
+  }
+
   if (env.integrationsMode === "mock") {
     checks.push({
       status: "info",

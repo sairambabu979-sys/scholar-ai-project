@@ -1,4 +1,4 @@
-// Scholar AI database schema (Phases 1–4 / milestones M0–M3).
+// Scholar AI database schema (Phases 1–6).
 //
 // Conventions (SCHOLAR_AI_PLAN.md §7):
 //  - UUID internal identifiers; provider identifiers stay strings.
@@ -171,6 +171,8 @@ model Integration {
   tokenEnvelope TokenEnvelope?
   courses       Course[]
   assignments   Assignment[]
+  coursePages   CoursePage[]
+  calendarItems CalendarItem[]
 
   @@unique([userId, id])
   @@unique([userId, provider, externalAccountId])
@@ -362,8 +364,10 @@ model Course {
   createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt     DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  integration Integration  @relation(fields: [userId, integrationId], references: [userId, id], onDelete: Cascade)
-  assignments Assignment[]
+  integration   Integration    @relation(fields: [userId, integrationId], references: [userId, id], onDelete: Cascade)
+  assignments   Assignment[]
+  pages         CoursePage[]
+  calendarItems CalendarItem[]
 
   @@unique([integrationId, externalId])
   @@unique([userId, id])
@@ -408,6 +412,66 @@ model Assignment {
   @@unique([userId, id])
   @@index([userId, dueAt])
   @@map("assignments")
+}
+
+/// A Canvas course page the student can see (course material for help and test prep).
+/// Stored as restricted plain text; links are displayed, never fetched by the server.
+model CoursePage {
+  id                String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId            String    @map("user_id") @db.Uuid
+  integrationId     String    @map("integration_id") @db.Uuid
+  courseId          String    @map("course_id") @db.Uuid
+  externalId        String    @map("external_id")
+  slug              String
+  title             String
+  /// Null when Canvas did not include the page body.
+  bodyText          String?   @map("body_text")
+  bodyLinks         String[]  @default([]) @map("body_links")
+  htmlUrl           String?   @map("html_url")
+  providerUpdatedAt DateTime? @map("provider_updated_at") @db.Timestamptz(3)
+  available         Boolean   @default(true)
+  versionHash       String    @map("version_hash")
+  syncedAt          DateTime  @map("synced_at") @db.Timestamptz(3)
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  integration Integration @relation(fields: [userId, integrationId], references: [userId, id], onDelete: Cascade)
+  course      Course      @relation(fields: [userId, courseId], references: [userId, id], onDelete: Cascade)
+
+  @@unique([integrationId, externalId])
+  @@unique([userId, id])
+  @@index([userId, courseId])
+  @@map("course_pages")
+}
+
+/// A Canvas calendar event in one of the student's courses (used to find test dates).
+model CalendarItem {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId          String    @map("user_id") @db.Uuid
+  integrationId   String    @map("integration_id") @db.Uuid
+  courseId        String    @map("course_id") @db.Uuid
+  externalId      String    @map("external_id")
+  title           String
+  descriptionText String?   @map("description_text")
+  startAt         DateTime? @map("start_at") @db.Timestamptz(3)
+  endAt           DateTime? @map("end_at") @db.Timestamptz(3)
+  allDay          Boolean   @default(false) @map("all_day")
+  /// Set for all-day events (a calendar date, not an instant).
+  allDayDate      DateTime? @map("all_day_date") @db.Date
+  htmlUrl         String?   @map("html_url")
+  available       Boolean   @default(true)
+  versionHash     String    @map("version_hash")
+  syncedAt        DateTime  @map("synced_at") @db.Timestamptz(3)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  integration Integration @relation(fields: [userId, integrationId], references: [userId, id], onDelete: Cascade)
+  course      Course      @relation(fields: [userId, courseId], references: [userId, id], onDelete: Cascade)
+
+  @@unique([integrationId, externalId])
+  @@unique([userId, id])
+  @@index([userId, startAt])
+  @@map("calendar_items")
 }
 
 /// The current student's own submission state. Never class-wide data, never scores.

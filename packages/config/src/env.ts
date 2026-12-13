@@ -36,13 +36,10 @@ const rawSchema = z.object({
   GOOGLE_CLIENT_SECRET: optionalString,
   GOOGLE_AUTH_REDIRECT_URI: optionalString,
   GOOGLE_TASKS_REDIRECT_URI: optionalString,
-  CANVAS_ENABLED: booleanFlag,
+  /** The school's Canvas origin, e.g. https://school.instructure.com */
   CANVAS_BASE_URL: optionalString,
-  CANVAS_CLIENT_ID: optionalString,
-  CANVAS_CLIENT_SECRET: optionalString,
-  CANVAS_REDIRECT_URI: optionalString,
-  /** Space- or comma-separated Canvas scopes; must match the developer key's enabled scopes. */
-  CANVAS_SCOPES: optionalString,
+  /** The owner's personal Canvas access token (read-only use is enforced by Scholar AI). */
+  CANVAS_ACCESS_TOKEN: optionalString,
   TOKEN_KEY_ID: z.preprocess(
     emptyToUndefined,
     z
@@ -94,15 +91,12 @@ export interface AppEnv {
     signInConfigured: boolean;
   };
   canvas: {
-    enabled: boolean;
-    /** Normalized approved origin (set only when CANVAS_ENABLED and valid). */
+    /** True when CANVAS_BASE_URL and CANVAS_ACCESS_TOKEN are both set and valid (live mode). */
+    configured: boolean;
+    /** Normalized Canvas origin. */
     origin?: string;
-    /** Explicit scopes; empty means the built-in read-only defaults. */
-    scopes: string[];
-    baseUrl?: string;
-    clientId?: string;
-    clientSecret?: string;
-    redirectUri?: string;
+    /** The owner's personal access token. Sensitive: never log, store or send elsewhere. */
+    accessToken?: string;
   };
   tokenEncryption: {
     keyId: string;
@@ -263,7 +257,6 @@ export function parseEnv(raw: Record<string, string | undefined>): ParsedEnv {
   for (const [name, value] of [
     ["GOOGLE_AUTH_REDIRECT_URI", r.GOOGLE_AUTH_REDIRECT_URI],
     ["GOOGLE_TASKS_REDIRECT_URI", r.GOOGLE_TASKS_REDIRECT_URI],
-    ["CANVAS_REDIRECT_URI", r.CANVAS_REDIRECT_URI],
   ] as const) {
     if (value && !sameOrigin(value, r.APP_URL)) {
       issues.push(`${name} must use the APP_URL origin (${appUrl.origin})`);
@@ -272,7 +265,10 @@ export function parseEnv(raw: Record<string, string | undefined>): ParsedEnv {
 
   // --- Canvas ----------------------------------------------------------------------------
   let canvasOrigin: string | undefined;
-  if (r.CANVAS_ENABLED) {
+  const canvasRequested = Boolean(r.CANVAS_BASE_URL || r.CANVAS_ACCESS_TOKEN);
+  if (canvasRequested && r.INTEGRATIONS_MODE === "mock") {
+    warnings.push("Canvas settings are ignored in mock mode; the synthetic Canvas is used");
+  } else if (canvasRequested) {
     let validBase = false;
     if (r.CANVAS_BASE_URL) {
       try {
@@ -294,25 +290,17 @@ export function parseEnv(raw: Record<string, string | undefined>): ParsedEnv {
     }
     if (!validBase) {
       issues.push(
-        "CANVAS_ENABLED=true requires CANVAS_BASE_URL as an https origin with a DNS hostname (no path, credentials, IP or custom port)",
+        "CANVAS_BASE_URL must be your school's Canvas https origin with a DNS hostname (no path, credentials, IP or custom port)",
       );
     }
-    if (!r.CANVAS_CLIENT_ID || !r.CANVAS_CLIENT_SECRET) {
-      issues.push("CANVAS_ENABLED=true requires CANVAS_CLIENT_ID and CANVAS_CLIENT_SECRET");
-    }
-    if (!r.CANVAS_REDIRECT_URI) issues.push("CANVAS_ENABLED=true requires CANVAS_REDIRECT_URI");
-    if (!r.TOKEN_ENCRYPTION_KEY_BASE64)
-      issues.push("CANVAS_ENABLED=true requires TOKEN_ENCRYPTION_KEY_BASE64");
-    if (r.INTEGRATIONS_MODE === "mock") {
-      warnings.push(
-        "CANVAS_ENABLED=true is ignored in mock mode; the synthetic Canvas adapter is used",
-      );
+    if (!r.CANVAS_ACCESS_TOKEN) {
+      issues.push("CANVAS_BASE_URL is set but CANVAS_ACCESS_TOKEN is empty");
+    } else if (!/^[A-Za-z0-9~_.-]{16,512}$/.test(r.CANVAS_ACCESS_TOKEN)) {
+      issues.push("CANVAS_ACCESS_TOKEN does not look like a Canvas access token");
     }
   }
-  const canvasScopes = (r.CANVAS_SCOPES ?? "").split(/[\s,]+/).filter(Boolean);
-  if (canvasScopes.some((sc) => !/^url:GET\|\/api\/v1\/[A-Za-z0-9_:/.-]+$/.test(sc))) {
-    issues.push("CANVAS_SCOPES may only contain read-only url:GET|/api/v1/... scopes");
-  }
+  const canvasConfigured =
+    r.INTEGRATIONS_MODE === "live" && Boolean(canvasOrigin && r.CANVAS_ACCESS_TOKEN);
 
   // --- AI ----------------------------------------------------------------------------------
   if (r.INTEGRATIONS_MODE === "mock" && r.ANTHROPIC_API_KEY) {
@@ -361,13 +349,9 @@ export function parseEnv(raw: Record<string, string | undefined>): ParsedEnv {
       signInConfigured: googleSignInConfigured,
     },
     canvas: {
-      enabled: r.CANVAS_ENABLED,
-      baseUrl: r.CANVAS_BASE_URL,
-      clientId: r.CANVAS_CLIENT_ID,
-      clientSecret: r.CANVAS_CLIENT_SECRET,
-      redirectUri: r.CANVAS_REDIRECT_URI,
-      origin: canvasOrigin,
-      scopes: canvasScopes,
+      configured: canvasConfigured,
+      origin: canvasConfigured ? canvasOrigin : undefined,
+      accessToken: canvasConfigured ? r.CANVAS_ACCESS_TOKEN : undefined,
     },
     tokenEncryption: {
       keyId: r.TOKEN_KEY_ID,
