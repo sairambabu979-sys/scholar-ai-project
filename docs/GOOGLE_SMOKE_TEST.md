@@ -8,7 +8,7 @@ Before you start, create a **disposable task list** in Google Tasks (e.g. "Schol
 test") with: one task due tomorrow, one with no date, one completed task, and one task you will
 delete during the test.
 
-## 2. Checks (write down pass/fail for each)
+## 1. Checks (write down pass/fail for each)
 
 | #   | Step                                                                             | Expected                                                                                                |
 | --- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
@@ -30,7 +30,7 @@ If step 3 shows "Google Tasks API is not enabled", enable it in Cloud Console an
 If sync later says Google rejected the stored permission (often ~7 days in Testing status),
 press **Reconnect Google Tasks**.
 
-## 3. Report
+## 2. Report
 
 Send back: which steps passed/failed and any error codes shown in the UI. **Do not** paste
 client secrets, tokens, or screenshots of `.env.local`.

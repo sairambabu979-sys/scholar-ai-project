@@ -11,7 +11,6 @@ You need [Node.js 22 LTS](https://nodejs.org/), [Docker Desktop](https://www.doc
 ```bash
 git clone https://github.com/sairambabu979-sys/scholar-ai-project.git
 cd scholar-ai-project
-git checkout claude/phase-5-google-real
 npm ci
 cp .env.example .env.local
 docker compose -f infra/compose.yml up -d db
@@ -19,8 +18,7 @@ npm run db:migrate
 npm run doctor
 ```
 
-`git checkout` picks the newest phase branch until the pull requests are merged; after that,
-use `main`.
+All phases are merged, so the clone's default branch (`main`) is the one to run.
 
 ## 2. Try it in mock mode (no accounts needed)
 
@@ -107,7 +105,9 @@ allows students to create one for their own use.
    ```
 
 3. Run `npm run doctor`, restart both processes, then press **Connect Canvas** in Setup or
-   Settings.
+   Settings. There is no box in the app to paste the token into: it is read from `.env.local`
+   only, so it never passes through the browser. The checks to run are in
+   [`CANVAS_SMOKE_TEST.md`](CANVAS_SMOKE_TEST.md).
 
 The token can do anything your account can, including submitting work. Scholar AI's Canvas
 code refuses every request except a short list of read-only `GET`s, never stores the token,
