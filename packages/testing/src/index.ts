@@ -5,3 +5,4 @@ export * from "./fake-google.ts";
 export * from "./canvas-fixtures.ts";
 export * from "./mock-canvas-client.ts";
 export * from "./fake-canvas.ts";
+export * from "./mock-ai.ts";

@@ -29,6 +29,7 @@ const nextConfig: NextConfig = {
   outputFileTracingRoot: repoRoot,
   turbopack: { root: repoRoot },
   transpilePackages: [
+    "@scholar/ai",
     "@scholar/config",
     "@scholar/db",
     "@scholar/domain",

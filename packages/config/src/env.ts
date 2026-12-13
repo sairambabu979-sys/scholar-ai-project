@@ -5,6 +5,8 @@ export const DEV_FALLBACK_AUTH_SECRET = "scholar-ai-insecure-development-secret-
 /** Documented local default for the synthetic demo accounts (mock mode only). */
 export const DEFAULT_DEMO_PASSWORD = "scholar-demo-local";
 const LOCAL_DB_PASSWORD_MARKER = "local-development-only";
+/** Default live model when AI_MODEL is empty (must also be priced in @scholar/ai). */
+export const DEFAULT_AI_MODEL = "claude-opus-5-5";
 
 const emptyToUndefined = (v: unknown) => (typeof v === "string" && v.trim() === "" ? undefined : v);
 const optionalString = z.preprocess(emptyToUndefined, z.string().optional());
@@ -52,7 +54,18 @@ const rawSchema = z.object({
   TOKEN_ENCRYPTION_PREVIOUS_KEYS: optionalString,
   AI_PROVIDER: z.preprocess(emptyToUndefined, z.enum(["anthropic"]).default("anthropic")),
   ANTHROPIC_API_KEY: optionalString,
-  AI_MODEL: optionalString,
+  AI_MODEL: z.preprocess(
+    emptyToUndefined,
+    z
+      .string()
+      .regex(/^[a-z0-9][a-z0-9._-]{0,99}$/, { error: "AI_MODEL must be a plain model id" })
+      .optional(),
+  ),
+  AI_EFFORT: z.preprocess(emptyToUndefined, z.enum(["low", "medium", "high"]).default("medium")),
+  AI_TIMEOUT_SECONDS: z.preprocess(
+    emptyToUndefined,
+    z.coerce.number().int().min(10).max(600).default(120),
+  ),
   AI_DAILY_LIMIT_USD: z.preprocess(emptyToUndefined, z.coerce.number().min(0).max(1000).default(2)),
   SYNC_INTERVAL_SECONDS: z.preprocess(
     emptyToUndefined,
@@ -98,7 +111,18 @@ export interface AppEnv {
     /** `keyId:base64,...` keys kept only to decrypt during rotation. */
     previousKeys?: string;
   };
-  ai: { provider: "anthropic"; apiKeyConfigured: boolean; model?: string; dailyLimitUsd: number };
+  ai: {
+    provider: "anthropic";
+    /** Sensitive: never log. Unused in mock mode. */
+    apiKey?: string;
+    apiKeyConfigured: boolean;
+    /** Live model id (mock mode uses the labelled mock provider instead). */
+    model: string;
+    effort: "low" | "medium" | "high";
+    timeoutMs: number;
+    /** Deployment-wide ceiling over a rolling 24 hours; a student's own limit may be lower. */
+    dailyLimitUsd: number;
+  };
   syncIntervalSeconds: number;
   integrationsMode: IntegrationsMode;
   externalWritesEnabled: boolean;
@@ -262,6 +286,13 @@ export function parseEnv(raw: Record<string, string | undefined>): ParsedEnv {
     issues.push("CANVAS_SCOPES may only contain read-only url:GET|/api/v1/... scopes");
   }
 
+  // --- AI ----------------------------------------------------------------------------------
+  if (r.INTEGRATIONS_MODE === "mock" && r.ANTHROPIC_API_KEY) {
+    warnings.push(
+      "ANTHROPIC_API_KEY is ignored in mock mode; the labelled mock AI provider is used",
+    );
+  }
+
   // --- production hardening --------------------------------------------------------------
   if (isProduction) {
     if (r.INTEGRATIONS_MODE !== "live") {
@@ -313,8 +344,11 @@ export function parseEnv(raw: Record<string, string | undefined>): ParsedEnv {
     },
     ai: {
       provider: r.AI_PROVIDER,
+      apiKey: r.ANTHROPIC_API_KEY,
       apiKeyConfigured: Boolean(r.ANTHROPIC_API_KEY),
-      model: r.AI_MODEL,
+      model: r.AI_MODEL ?? DEFAULT_AI_MODEL,
+      effort: r.AI_EFFORT,
+      timeoutMs: r.AI_TIMEOUT_SECONDS * 1000,
       dailyLimitUsd: r.AI_DAILY_LIMIT_USD,
     },
     syncIntervalSeconds: r.SYNC_INTERVAL_SECONDS,

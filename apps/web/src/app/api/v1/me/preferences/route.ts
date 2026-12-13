@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { setSelectedLists, updatePreferences } from "@scholar/db";
-import { isValidTimeZone } from "@scholar/domain";
+import { isValidTimeZone, systemClock } from "@scholar/domain";
+import { setAiConsent } from "@scholar/services";
 import { apiRoute, ApiError, jsonData, notFound, readJson } from "@/lib/api";
 import { db } from "@/lib/db";
 
@@ -14,6 +15,9 @@ const body = z
     selectedLists: z
       .object({ integrationId: z.uuid(), listIds: z.array(z.uuid()).max(100) })
       .optional(),
+    /** Permission to send approved, selected material to the AI provider (current notice). */
+    aiDataUseConsent: z.boolean().optional(),
+    aiDailyLimitUsd: z.number().min(0).max(1000).nullable().optional(),
   })
   .strict();
 
@@ -32,7 +36,15 @@ export const PATCH = apiRoute({ mutation: true }, async ({ req, user, requestId 
       throw new ApiError("invalid_request", "Unknown task list");
     }
   }
-  const { selectedLists: _ignored, ...prefs } = input;
+  if (input.aiDataUseConsent !== undefined) {
+    await setAiConsent(db(), {
+      userId: user.id,
+      consent: input.aiDataUseConsent,
+      now: systemClock.now(),
+      requestId,
+    });
+  }
+  const { selectedLists: _ignored, aiDataUseConsent: _consent, ...prefs } = input;
   if (Object.keys(prefs).length > 0) await updatePreferences(db(), user.id, prefs, requestId);
   return jsonData({ updated: Object.keys(input) }, requestId);
 });

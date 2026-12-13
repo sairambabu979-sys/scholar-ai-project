@@ -45,7 +45,7 @@ export default defineConfig({
       name: "chromium",
       use: { ...devices["Desktop Chrome"] },
       dependencies: ["setup"],
-      testIgnore: /(responsive|canvas)\.spec\.ts/,
+      testIgnore: /(responsive|canvas|assistance)\.spec\.ts/,
     },
     {
       // Runs after the main journeys, as the student who has already imported tasks.
@@ -53,6 +53,13 @@ export default defineConfig({
       use: { ...devices["Desktop Chrome"] },
       dependencies: ["chromium"],
       testMatch: /canvas\.spec\.ts/,
+    },
+    {
+      // Approval-first AI assistance, after the Canvas journey linked the lab assignment.
+      name: "assistance",
+      use: { ...devices["Desktop Chrome"] },
+      dependencies: ["canvas"],
+      testMatch: /assistance\.spec\.ts/,
     },
     {
       name: "mobile",

@@ -1,12 +1,12 @@
-// Scholar AI database schema (Phase 1 / milestone M0 + first vertical slice).
+// Scholar AI database schema (Phases 1–4 / milestones M0–M3).
 //
 // Conventions (SCHOLAR_AI_PLAN.md §7):
 //  - UUID internal identifiers; provider identifiers stay strings.
 //  - Every owned table carries user_id. Child tables reference parents through composite
 //    (user_id, id) foreign keys, so a row can never point at another user's parent row.
 //  - Timestamps are UTC timestamptz. Google Tasks due values are SQL `date` (date-only).
-//  - Tables for later milestones (tokens, Canvas, proposals, approvals, AI) arrive with the
-//    milestone that uses them, each in its own migration.
+//  - Tables arrive with the milestone that uses them, each in its own migration
+//    (Phase 2 tokens, Phase 3 Canvas, Phase 4 proposals/approvals/AI).
 
 generator client {
   provider = "prisma-client"
@@ -39,6 +39,9 @@ model User {
   jobs         Job[]
   auditEvents  AuditEvent[]
   oauthStates  OAuthState[]
+  snapshots    SourceSnapshot[]
+  aiUsage      AiUsage[]
+  idempotency  IdempotencyKey[]
 
   @@map("users")
 }
@@ -232,8 +235,11 @@ model Task {
 
   integration   Integration    @relation(fields: [userId, integrationId], references: [userId, id], onDelete: Cascade)
   taskList      TaskList       @relation(fields: [userId, taskListId], references: [userId, id], onDelete: Cascade)
-  link          TaskLink?
-  manualContext ManualContext?
+  link             TaskLink?
+  manualContext    ManualContext?
+  assistancePolicy AssistancePolicy?
+  proposals        Proposal[]
+  artifacts        Artifact[]
 
   @@unique([integrationId, externalId])
   @@unique([userId, id])
@@ -473,6 +479,316 @@ model ManualContext {
 
   @@unique([userId, taskId])
   @@map("manual_contexts")
+}
+
+// ---------------------------------------------------------------------------------------
+// Approval engine and assistance artifacts (Phase 4 / M3)
+//
+// A proposal row is one immutable revision: its payload is canonicalized and hashed, and the
+// approval binds that hash. Editing inputs creates a new revision (same lineage) and
+// invalidates the old one. Approval, execution, budget reservation and job are created in one
+// transaction. Model output never changes any of these rows' authority.
+// ---------------------------------------------------------------------------------------
+
+enum AssistanceMode {
+  unknown
+  permitted
+  limited
+  prohibited
+}
+
+/// The student's statement of what AI help the course allows for this task. Changing it
+/// invalidates open proposals for the task.
+model AssistancePolicy {
+  id          String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId      String         @map("user_id") @db.Uuid
+  taskId      String         @unique @map("task_id") @db.Uuid
+  mode        AssistanceMode @default(unknown)
+  /// Optional instructor-policy excerpt supplied by the student (bounded plain text).
+  policyNote  String?        @map("policy_note")
+  version     Int            @default(1)
+  versionHash String         @map("version_hash")
+  createdAt   DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  task Task @relation(fields: [userId, taskId], references: [userId, id], onDelete: Cascade)
+
+  @@unique([userId, taskId])
+  @@map("assistance_policies")
+}
+
+enum SourceKind {
+  google_task
+  canvas_assignment
+  manual_context
+  assistance_policy
+  student_text
+}
+
+/// Immutable, bounded copy of exactly what may be sent to the AI provider. `content_hash`
+/// is recomputed from the live record before execution; a difference invalidates approval.
+model SourceSnapshot {
+  id           String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId       String     @map("user_id") @db.Uuid
+  kind         SourceKind
+  /// Owned record the snapshot was taken from (for student_text, the snapshot itself).
+  sourceId     String     @map("source_id") @db.Uuid
+  contentHash  String     @map("content_hash")
+  title        String
+  text         String
+  canonicalUrl String?    @map("canonical_url")
+  capturedAt   DateTime   @map("captured_at") @db.Timestamptz(3)
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  proposals ProposalSource[]
+
+  @@unique([userId, id])
+  @@unique([userId, kind, sourceId, contentHash])
+  @@map("source_snapshots")
+}
+
+enum ProposalAction {
+  assignment_explain @map("assignment.explain")
+  assignment_outline @map("assignment.outline")
+  assignment_draft   @map("assignment.draft")
+  assignment_review  @map("assignment.review")
+}
+
+enum ProposalStatus {
+  draft
+  pending
+  approved
+  executing
+  succeeded
+  failed
+  unknown_outcome
+  expired
+  cancelled
+  invalidated
+  rejected
+}
+
+model Proposal {
+  id              String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId          String         @map("user_id") @db.Uuid
+  taskId          String         @map("task_id") @db.Uuid
+  /// First revision's id; all revisions of one request share it.
+  lineageId       String         @map("lineage_id") @db.Uuid
+  revision        Int
+  action          ProposalAction
+  status          ProposalStatus @default(pending)
+  /// Normalized, server-built payload. Immutable after insert.
+  payload         Json
+  payloadHash     String         @map("payload_hash")
+  costCeilingUsd  Decimal        @map("cost_ceiling_usd") @db.Decimal(10, 4)
+  provider        String
+  model           String
+  promptVersion   String         @map("prompt_version")
+  /// Deadline for the student's decision (pending proposals only).
+  expiresAt       DateTime       @map("expires_at") @db.Timestamptz(3)
+  statusReason    String?        @map("status_reason")
+  statusChangedAt DateTime       @default(now()) @map("status_changed_at") @db.Timestamptz(3)
+  createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  task      Task             @relation(fields: [userId, taskId], references: [userId, id], onDelete: Cascade)
+  sources   ProposalSource[]
+  approval  Approval?
+  execution Execution?
+
+  @@unique([userId, id])
+  @@unique([lineageId, revision])
+  @@index([userId, taskId, createdAt])
+  @@index([status, expiresAt])
+  @@map("proposals")
+}
+
+/// Which snapshots a proposal revision may send. Composite keys keep both sides owner-bound.
+model ProposalSource {
+  userId     String @map("user_id") @db.Uuid
+  proposalId String @map("proposal_id") @db.Uuid
+  snapshotId String @map("snapshot_id") @db.Uuid
+  position   Int
+
+  proposal Proposal       @relation(fields: [userId, proposalId], references: [userId, id], onDelete: Cascade)
+  snapshot SourceSnapshot @relation(fields: [userId, snapshotId], references: [userId, id], onDelete: Cascade)
+
+  @@id([proposalId, snapshotId])
+  @@map("proposal_sources")
+}
+
+enum ApprovalDecision {
+  approved
+  rejected
+}
+
+/// One final decision per immutable proposal revision (unique proposal_id).
+model Approval {
+  id          String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId      String           @map("user_id") @db.Uuid
+  proposalId  String           @unique @map("proposal_id") @db.Uuid
+  payloadHash String           @map("payload_hash")
+  decision    ApprovalDecision
+  /// Always "user": only an authenticated server-side request can decide.
+  actor       String
+  sessionId   String           @map("session_id")
+  decidedAt   DateTime         @map("decided_at") @db.Timestamptz(3)
+  /// Execution must start before this instant (approved decisions only).
+  expiresAt   DateTime?        @map("expires_at") @db.Timestamptz(3)
+  consumedAt  DateTime?        @map("consumed_at") @db.Timestamptz(3)
+  requestId   String?          @map("request_id")
+
+  proposal  Proposal   @relation(fields: [userId, proposalId], references: [userId, id], onDelete: Cascade)
+  execution Execution?
+
+  @@unique([userId, id])
+  @@unique([userId, proposalId])
+  @@map("approvals")
+}
+
+enum ExecutionStatus {
+  queued
+  running
+  succeeded
+  failed
+  unknown_outcome
+  cancelled
+  invalidated
+  expired
+}
+
+model Execution {
+  id                  String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId              String          @map("user_id") @db.Uuid
+  proposalId          String          @unique @map("proposal_id") @db.Uuid
+  approvalId          String          @unique @map("approval_id") @db.Uuid
+  /// Unique per user: a second authorized effect for the same approval cannot be created.
+  executionKey        String          @map("execution_key")
+  jobId               String?         @map("job_id") @db.Uuid
+  status              ExecutionStatus @default(queued)
+  /// The approved payload hash (desired state); rechecked before every attempt.
+  payloadHash         String          @map("payload_hash")
+  attempts            Int             @default(0)
+  cancelRequested     Boolean         @default(false) @map("cancel_requested")
+  /// Set before a paid model call; a crash between this and `model_call_finished_at`
+  /// means the outcome is unknown and the call is never repeated blindly.
+  modelCallStartedAt  DateTime?       @map("model_call_started_at") @db.Timestamptz(3)
+  modelCallFinishedAt DateTime?       @map("model_call_finished_at") @db.Timestamptz(3)
+  startedAt           DateTime?       @map("started_at") @db.Timestamptz(3)
+  finishedAt          DateTime?       @map("finished_at") @db.Timestamptz(3)
+  safeErrorCode       String?         @map("safe_error_code")
+  createdAt           DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  proposal  Proposal   @relation(fields: [userId, proposalId], references: [userId, id], onDelete: Cascade)
+  approval  Approval   @relation(fields: [userId, approvalId], references: [userId, id], onDelete: Cascade)
+  usage     AiUsage?
+  artifacts Artifact[]
+
+  @@unique([userId, id])
+  @@unique([userId, executionKey])
+  @@unique([userId, proposalId])
+  @@unique([userId, approvalId])
+  @@map("executions")
+}
+
+enum ArtifactKind {
+  explanation
+  outline
+  draft
+  review
+}
+
+enum ArtifactOrigin {
+  ai
+  student_edit
+}
+
+enum ArtifactReviewStatus {
+  unreviewed
+  reviewed
+}
+
+/// Versioned output for one task and kind. AI versions point at their execution; student
+/// edits create a new version without any model call.
+model Artifact {
+  id               String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId           String               @map("user_id") @db.Uuid
+  taskId           String               @map("task_id") @db.Uuid
+  kind             ArtifactKind
+  version          Int
+  origin           ArtifactOrigin
+  title            String
+  contentMarkdown  String               @map("content_markdown")
+  /// sourceRefs, assumptions, limitations, studentReviewChecklist (validated shape).
+  details          Json
+  executionId      String?              @map("execution_id") @db.Uuid
+  parentArtifactId String?              @map("parent_artifact_id") @db.Uuid
+  model            String?
+  promptVersion    String?              @map("prompt_version")
+  reviewStatus     ArtifactReviewStatus @default(unreviewed) @map("review_status")
+  createdAt        DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  task      Task       @relation(fields: [userId, taskId], references: [userId, id], onDelete: Cascade)
+  execution Execution? @relation(fields: [userId, executionId], references: [userId, id], onDelete: NoAction)
+
+  @@unique([userId, id])
+  @@unique([taskId, kind, version])
+  @@index([userId, taskId, createdAt])
+  @@map("artifacts")
+}
+
+enum AiUsageState {
+  reserved
+  settled
+  released
+}
+
+/// Budget accounting per execution. A reservation is taken atomically with the approval; it is
+/// settled with actual usage, or released when no paid call happened.
+model AiUsage {
+  id           String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId       String       @map("user_id") @db.Uuid
+  executionId  String       @unique @map("execution_id") @db.Uuid
+  provider     String
+  model        String
+  state        AiUsageState @default(reserved)
+  reservedUsd  Decimal      @map("reserved_usd") @db.Decimal(10, 4)
+  actualUsd    Decimal?     @map("actual_usd") @db.Decimal(10, 4)
+  inputTokens  Int?         @map("input_tokens")
+  outputTokens Int?         @map("output_tokens")
+  calls        Int          @default(0)
+  reservedAt   DateTime     @map("reserved_at") @db.Timestamptz(3)
+  settledAt    DateTime?    @map("settled_at") @db.Timestamptz(3)
+
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  execution Execution @relation(fields: [userId, executionId], references: [userId, id], onDelete: Cascade)
+
+  @@unique([userId, executionId])
+  @@index([reservedAt])
+  @@index([userId, reservedAt])
+  @@map("ai_usage")
+}
+
+/// `Idempotency-Key` records: same key + same body replays the stored response; same key with a
+/// different body is a 409.
+model IdempotencyKey {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  route          String
+  key            String
+  requestHash    String   @map("request_hash")
+  responseStatus Int      @map("response_status")
+  responseBody   Json     @map("response_body")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  expiresAt      DateTime @map("expires_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, route, key])
+  @@index([expiresAt])
+  @@map("idempotency_keys")
 }
 
 // ---------------------------------------------------------------------------------------

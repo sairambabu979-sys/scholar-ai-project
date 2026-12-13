@@ -238,3 +238,25 @@ label {
 .steps {
   padding-left: 20px;
 }
+textarea {
+  font: inherit;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  max-width: 100%;
+}
+fieldset {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 12px;
+  margin: 0;
+}
+/* Artifacts are shown as escaped text with whitespace preserved; never rendered as HTML. */
+.artifact-body {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border-left: 3px solid var(--border);
+  padding: 4px 12px;
+}

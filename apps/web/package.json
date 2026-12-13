@@ -10,6 +10,7 @@
     "type-check": "next typegen && tsc -p tsconfig.json"
   },
   "dependencies": {
+    "@scholar/ai": "*",
     "@scholar/config": "*",
     "@scholar/db": "*",
     "@scholar/domain": "*",
