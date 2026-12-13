@@ -7,7 +7,7 @@ import { DisconnectNotice, GoogleCallbackNotice } from "@/components/google-call
 import { AiSettings } from "@/components/ai-settings";
 import { CourseModes } from "@/components/course-modes";
 import { AvailabilityForm } from "@/components/study";
-import { parseAvailability } from "@scholar/domain";
+import { listTimeZones, parseAvailability } from "@scholar/domain";
 import { listOwnedCourses } from "@scholar/db";
 import { AI_DATA_USE_NOTICE, budgetStatus, hasAiConsent } from "@scholar/services";
 import { db } from "@/lib/db";
@@ -48,7 +48,10 @@ export default async function SettingsPage(props: {
         <p className="small">
           {state.profile.name} · {state.profile.email}
         </p>
-        <TimezoneForm current={state.profile.timezone} />
+        <TimezoneForm
+          current={state.profile.timezone}
+          zones={listTimeZones([state.profile.timezone])}
+        />
       </section>
       <section className="card" aria-labelledby="conn-heading">
         <h2 id="conn-heading">Google Tasks connection</h2>

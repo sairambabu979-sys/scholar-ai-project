@@ -47,7 +47,8 @@ function createAuth() {
     },
     user: {
       additionalFields: {
-        timezone: { type: "string", required: false, defaultValue: "UTC", input: false },
+        // No default: null means "not chosen yet", and the app saves the browser zone.
+        timezone: { type: "string", required: false, input: false },
       },
     },
     // Single owner: only the allowed address can create an account or start a session, so

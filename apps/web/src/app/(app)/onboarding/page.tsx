@@ -1,3 +1,4 @@
+import { listTimeZones } from "@scholar/domain";
 import { requirePageUser } from "@/lib/session";
 import { loadAccountState } from "@/lib/account-state";
 import { TimezoneForm } from "@/components/timezone-form";
@@ -29,7 +30,7 @@ export default async function OnboardingPage(props: {
               Used to decide what is due “today”. Google Tasks due dates are calendar dates and are
               never shifted by timezone.
             </p>
-            <TimezoneForm current={profile.timezone} />
+            <TimezoneForm current={profile.timezone} zones={listTimeZones([profile.timezone])} />
           </section>
         </li>
         <li>
