@@ -20,6 +20,19 @@ npm run doctor
 
 All phases are merged, so the clone's default branch (`main`) is the one to run.
 
+**After pulling new changes**, update the packages, the generated database client and the
+database before starting the app:
+
+```bash
+git pull
+npm ci                     # also regenerates the database client
+npm run db:migrate:deploy  # applies new migrations; never resets your data
+npm run doctor
+```
+
+Skipping `npm ci` keeps the old database client, which can write values the updated database
+no longer expects (for example a "UTC" timezone for new accounts).
+
 ## 2. Try it in mock mode (no accounts needed)
 
 `.env.local` starts in mock mode: synthetic tasks, synthetic Canvas and a mock AI that never

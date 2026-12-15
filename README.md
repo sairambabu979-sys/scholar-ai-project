@@ -27,16 +27,17 @@ and erased + revoked on disconnect. To run it yourself, follow
 **Phase 3 (Canvas context, read-only)** — implemented and tested against synthetic data and a
 fake Canvas server. Link a task to its Canvas assignment (exact URL or a suggestion you
 confirm), see the description as safe plain text, your own submission state, and the
-effective deadline with its source. Without an institution-approved developer key, live mode
-shows "Canvas connection unavailable" and you add assignment details by hand.
+effective deadline with its source. Canvas is read with your personal token (Phase 6); without
+one, you add assignment details by hand.
 
 **Phase 4 (approval-first AI assistance)** — implemented and tested with a labelled mock AI
-provider; **no real model has been called** (no API key yet). On a task page you set what the
-course allows, prepare a request (explain, outline, draft, or review your own work), and see
-exactly what would be sent, the rule applied, the cost ceiling and the effects before you
-approve. Approval is single-use and expires; the worker re-checks everything before calling the
-model, validates the output against your sources, and saves a versioned result you can edit,
-mark reviewed, or download as Markdown. Nothing is ever submitted to Canvas.
+provider; **no real model has been called** (no API key yet). On a task page you prepare a
+request (what it may be is set by the course's mode, Phase 7) and see exactly what would be
+sent, the rule applied, the cost ceiling and the effects before you approve. Approval is
+single-use and expires; the worker re-checks everything before calling the model, validates the
+output against your sources, and saves a versioned result — formatted from its Markdown, never
+as HTML — that you can edit, mark reviewed, or download as Markdown. Nothing is ever submitted to
+Canvas.
 
 **Phase 5 (your real Google Tasks)** — single-owner sign-in (only the address in
 `AUTH_ALLOWED_EMAILS` can sign in), the web server bound to your machine, `npm run doctor`, and a
@@ -136,6 +137,9 @@ docs/                     Plan tracker, provider access, stack versions
 - Cookie-authenticated mutations require a same-origin `Origin` (or `Sec-Fetch-Site`) and JSON
   bodies; there are no mutating GET routes. Per-user rate limits apply.
 - Task notes and titles are untrusted content: bounded, stored as text, rendered escaped.
+- AI results and study explanations are formatted from a small Markdown subset as escaped text:
+  HTML in them stays visible text, images are never loaded and links are not clickable.
+- Every page carries a Content-Security-Policy with a fresh script nonce per request.
 - Logs are structured and redacted (tokens, keys, DB passwords, OAuth codes; academic content
   omitted by default).
 - Sign-in requests only OpenID scopes; the Google Tasks grant is separate and read-only.

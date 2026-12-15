@@ -219,7 +219,8 @@ consent or AI configuration invalidates the approval; a crash during a paid call
   The Canvas token lives only in `.env.local`. Neither is logged (redaction tests), shown,
   exported or sent to the AI provider.
 - **Untrusted content:** task notes, Canvas HTML, pasted text and model output are data. Canvas
-  HTML is converted to restricted plain text; artifacts are shown as escaped text; prompts carry
+  HTML is converted to restricted plain text; artifacts are shown as escaped text (basic
+  Markdown formatting only: no HTML, images or clickable links); prompts carry
   untrusted content as a JSON data document.
 - **Budgets:** a daily AI limit (`AI_DAILY_LIMIT_USD`, rolling 24 hours) and the owner's own
   limit, enforced by atomic reservations; unused reservations are released.
@@ -399,5 +400,5 @@ credential leaving the machine except to the provider it belongs to.
 3. **Canvas files:** not downloaded. Course material is course pages, assignment descriptions
    and pasted text.
 4. **Open-quiz rule:** kept; no course mode overrides it.
-5. **School policy on personal Canvas tokens:** still to be confirmed by the owner before the
-   Phase 6 smoke test. Development uses the fake Canvas until then.
+5. **School policy on personal Canvas tokens:** the school allows them (confirmed by the owner,
+   December 13, 2026). Development and tests keep using the fake Canvas.
