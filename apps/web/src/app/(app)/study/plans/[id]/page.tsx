@@ -6,6 +6,7 @@ import { formatInstant } from "@scholar/domain";
 import { getStudyPlanView } from "@scholar/services";
 import { requirePageUser } from "@/lib/session";
 import { db } from "@/lib/db";
+import { Markdown } from "@/components/markdown";
 import { PracticeQuiz, RescheduleButton } from "@/components/study";
 
 export const dynamic = "force-dynamic";
@@ -82,7 +83,9 @@ export default async function StudyPlanPage(props: { params: Promise<{ id: strin
         {plan.explanations.map((e) => (
           <article key={e.id} className="stack" data-testid="explanation">
             <h3>{e.topic}</h3>
-            <p className="task-notes">{e.contentMarkdown}</p>
+            <div className="markdown">
+              <Markdown text={e.contentMarkdown} />
+            </div>
             {e.generatedExamples.length ? (
               <div className="small">
                 <strong>Generated examples (not from your course material)</strong>

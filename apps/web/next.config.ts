@@ -13,12 +13,7 @@ const securityHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "same-origin" },
   { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=()" },
-  {
-    key: "Content-Security-Policy",
-    // Script nonces arrive with production hardening (Phase 7); these directives already
-    // block framing, plugins, base-tag hijacking and off-site form posts.
-    value: "frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'",
-  },
+  // Content-Security-Policy is set per request in src/proxy.ts (it carries a script nonce).
 ];
 
 const nextConfig: NextConfig = {

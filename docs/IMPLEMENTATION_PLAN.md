@@ -544,16 +544,72 @@ owner's); the schedule targets 2 sessions per topic plus a final practice quiz, 
 study packs are shown as plain text, not rendered Markdown; deleting imported Canvas data also
 deletes tests linked to its courses and their study packs.
 
+## Follow-ups after plan v2 (2026-12-15)
+
+Built on branch `claude/post-v2-followups`: the code-side gaps left by Phases 1–8, and the owner
+setup steps that need no Google sign-in.
+
+- [x] **CSP script nonce** (Phase 1 gap): `apps/web/src/proxy.ts` sets a per-request policy —
+      `script-src 'self' 'nonce-…' 'strict-dynamic'` (`'unsafe-eval'` in development only),
+      `default-src 'self'`, images and fonts from the app only, `object-src 'none'`,
+      `base-uri 'self'`, `form-action 'self'`, `frame-ancestors 'none'`. Every page was already
+      dynamically rendered, which nonces need. Styles keep `'unsafe-inline'`: React `style`
+      attributes cannot carry a nonce.
+- [x] **Rendered Markdown** (Phase 4 and 8 limits): artifacts and concept explanations are
+      formatted by `apps/web/src/components/markdown.ts` (headings, paragraphs, nested lists,
+      quotes, code, rules, bold, italic) into React elements only, so all text stays escaped.
+      HTML stays visible text, images are never loaded, links show text and address and are
+      not clickable; nesting depth and inline patterns are bounded (unit tests). Downloads are
+      unchanged Markdown files.
+- [x] **AI prices rechecked** against the live pricing page: every model in
+      `packages/ai/src/pricing.ts` is unchanged (Opus 5.5: $4 / $20 per million input / output
+      tokens). Recheck again when the API key is added.
+- [x] **Budget wording:** the request form said "spend left today" for what is a rolling 24-hour
+      window; it now says "rolling 24 hours". The window itself is unchanged: plan v2 §5
+      specifies it (the Phase 4 note that called it a gap predates plan v2).
+- [x] **Docs:** README status (personal Canvas token instead of the removed developer-key flow;
+      course modes instead of per-task rules; new safety rules), `PROVIDER_ACCESS.md` gates 1–2,
+      plan §5 (artifact formatting) and §14 item 5 (school allows personal tokens, owner
+      confirmed 2026-12-13), `LOCAL_SETUP.md` steps after pulling changes.
+- [x] **Owner setup done locally:** `main` fast-forwarded to `dd35e53` (PR #12); Docker started;
+      `20261213220000_timezone_no_utc_default` applied with `migrate deploy` (never resets);
+      Prisma client regenerated (a stale client still wrote `"UTC"` for new users);
+      `npm run doctor` → Ready (live mode, Google configured, Canvas token set, no AI key).
+- [x] **Google redirect URIs registered:** for the owner's OAuth client, Google's authorization
+      endpoint sends both `…/api/auth/callback/google` and
+      `…/api/v1/integrations/google/callback` to its sign-in page, while an unregistered control
+      URI goes to its `redirect_uri_mismatch` error page.
+- [x] **e2e isolation** (root cause found): with a live `.env.local`, the e2e servers filled
+      every unset variable from it, so `AUTH_ALLOWED_EMAILS` refused the demo sign-in (403) and
+      the owner's Google client and Canvas token reached the test servers. `playwright.config.ts`
+      now blanks the owner's settings, as in CI, where no `.env.local` exists.
+- [ ] **Owner:** Google smoke test, Canvas smoke test, course modes, weekly availability, real
+      tests — unchanged; each needs the owner's sign-in.
+
+### Follow-up verification log (2026-12-15, macOS, Docker PostgreSQL 16)
+
+| Check                                          | Result                                                                                                                |
+| ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `npm run lint` / `type-check` / `format:check` | pass                                                                                                                  |
+| `npm test` (unit)                              | 161 passed (+4 Markdown)                                                                                              |
+| `npm run test:integration`                     | 127 passed (after regenerating the Prisma client)                                                                     |
+| `npm run test:e2e` (mock mode, local Chrome)   | 27 passed, including the new CSP spec                                                                                 |
+| `npm run build`                                | pass; every route dynamic (`ƒ`), including `/_not-found`                                                              |
+| `next start` with the live config, Chrome      | `/sign-in` hydrates; 12 of 12 scripts carry the nonce; no `'unsafe-eval'`; no CSP violations; 404 page has the policy |
+| Real Google, Canvas or Claude call             | **not run** — owner sign-in, owner token use, and API key                                                             |
+
 ---
 
 ## Change log
 
-| Date       | Change                                                                                                                        |
-| ---------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| 2026-11-04 | Plan created; Phase 1 implemented (mock mode).                                                                                |
-| 2026-11-05 | Phase 1 CI green. Phase 2 (M1) implemented and verified against a fake Google; live smoke test blocked on owner setup.        |
-| 2026-11-05 | Phase 2 CI green. Phase 3 (M2) implemented against synthetic + fake Canvas; live Canvas blocked on institution developer key. |
-| 2026-12-01 | Phase 4 (M3) implemented: approval engine, budgets, validated mock-AI artifacts; live AI blocked on an API key.               |
-| 2026-12-12 | Plan v2 (single owner). Phases 5–6 implemented. Phase 7: course modes and source lists; mock AI only.                         |
-| 2026-12-12 | Phase 8: test prep — confirmed tests, cited study packs, practice quiz, deterministic schedule; mock AI only.                 |
-| 2026-12-13 | All phases merged; CI green on `main` (8506fd9). Canvas smoke checklist added. Owner smoke tests (Google, Canvas) still open. |
+| Date       | Change                                                                                                                                                                   |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 2026-11-04 | Plan created; Phase 1 implemented (mock mode).                                                                                                                           |
+| 2026-11-05 | Phase 1 CI green. Phase 2 (M1) implemented and verified against a fake Google; live smoke test blocked on owner setup.                                                   |
+| 2026-11-05 | Phase 2 CI green. Phase 3 (M2) implemented against synthetic + fake Canvas; live Canvas blocked on institution developer key.                                            |
+| 2026-12-01 | Phase 4 (M3) implemented: approval engine, budgets, validated mock-AI artifacts; live AI blocked on an API key.                                                          |
+| 2026-12-12 | Plan v2 (single owner). Phases 5–6 implemented. Phase 7: course modes and source lists; mock AI only.                                                                    |
+| 2026-12-12 | Phase 8: test prep — confirmed tests, cited study packs, practice quiz, deterministic schedule; mock AI only.                                                            |
+| 2026-12-13 | All phases merged; CI green on `main` (8506fd9). Canvas smoke checklist added. Owner smoke tests (Google, Canvas) still open.                                            |
+| 2026-12-13 | PR #12: new users start with the browser's timezone (migration drops the `"UTC"` default); deterministic timezone list.                                                  |
+| 2026-12-15 | Follow-ups: CSP script nonce, rendered Markdown, AI price recheck, e2e isolation from a live `.env.local`, docs; owner setup checked locally (redirect URIs registered). |
