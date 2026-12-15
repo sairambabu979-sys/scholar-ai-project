@@ -3,6 +3,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import type { ArtifactView, ProposalView, TaskAssistanceView } from "@scholar/services";
 import { apiFetch, ClientApiError } from "./api-client";
+import { Markdown } from "./markdown";
 
 const noopSubscribe = () => () => undefined;
 const useHydrated = () =>
@@ -374,7 +375,8 @@ function RequestForm({ taskId, view }: { taskId: string; view: TaskAssistanceVie
     >
       <fieldset>
         <legend className="small">
-          <strong>Request help</strong> (spend left today: {usd(view.budget.remainingUsd)})
+          <strong>Request help</strong> (AI budget left, rolling 24 hours:{" "}
+          {usd(view.budget.remainingUsd)})
         </legend>
         {view.actions.map((a) => (
           <div key={a.action}>
@@ -684,8 +686,8 @@ function ArtifactCard({ artifact: a }: { artifact: ArtifactView }) {
           </div>
         </div>
       ) : (
-        <div className="artifact-body" data-testid="artifact-content">
-          {a.contentMarkdown}
+        <div className="artifact-body markdown" data-testid="artifact-content">
+          <Markdown text={a.contentMarkdown} />
         </div>
       )}
       {a.citations.length > 0 ? (
