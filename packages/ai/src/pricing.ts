@@ -2,8 +2,8 @@
  * Cost ceilings for approved generations (SCHOLAR_AI_PLAN.md §5 budget reservations).
  *
  * Prices are Anthropic first-party list prices in USD per million tokens, copied from the
- * Claude API reference cached 2026-11-03 and checked unchanged against the live pricing page
- * (platform.claude.com/docs/en/about-claude/pricing) on 2026-12-15. They change: recheck
+ * Claude API reference cached 2026-11-03 and checked against the live pricing page
+ * (platform.claude.com/docs/en/about-claude/pricing) on 2026-12-29. They change: recheck
  * before relying on them, and add a model here before configuring it (an unpriced model is
  * refused, never guessed).
  *
@@ -24,6 +24,8 @@ export interface ModelPrice {
 export const MOCK_MODEL_ID = "mock-assistant-v1";
 
 export const MODEL_PRICES: Record<string, ModelPrice> = {
+  "claude-opus-5-6": { inputUsdPerMTok: 4, outputUsdPerMTok: 20 },
+  "claude-sonnet-5-6": { inputUsdPerMTok: 2, outputUsdPerMTok: 10 },
   "claude-fable-5-2": { inputUsdPerMTok: 8, outputUsdPerMTok: 40 },
   "claude-opus-5-5": { inputUsdPerMTok: 4, outputUsdPerMTok: 20 },
   "claude-opus-5": { inputUsdPerMTok: 5, outputUsdPerMTok: 25 },

@@ -19,10 +19,11 @@ Selected 2026-11-04 from the npm registry. All versions are pinned exactly (`.np
 
 ## Known advisories
 
-`npm audit` reports 8 **moderate** findings, all from `minimatch` inside
-`@typescript-eslint/*` (lint tooling only, never shipped to the runtime). `npm audit fix
---force` would downgrade typescript-eslint, so they are accepted for now and must be rechecked
-before Phase 7.
+`npm audit fix` (2026-12-29) resolved the non-breaking transitive advisories (`cross-spawn`,
+`domutils`, `vite`; 0 critical remaining). `npm audit` reports 11 remaining advisories: 7
+**moderate** from `minimatch` inside `@typescript-eslint/*` (lint tooling only) and 4 **high**
+from `effect` and `mysql2` inside `prisma` (CLI/migration tooling; `npm audit fix --force`
+would upgrade to `prisma@8.0.1` or `typescript-eslint@8.79.0`, breaking pinned dependencies).
 
 ## Architecture notes
 

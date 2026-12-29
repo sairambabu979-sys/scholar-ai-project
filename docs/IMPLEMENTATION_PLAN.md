@@ -136,16 +136,15 @@ production code paths; the live-account gate is still open.
       `invalid_grant` → reconnect prompt
 - [x] Live and mock never mix: connecting a real account retires mock connections and their
       synthetic data; the worker refuses mock-in-live and live-in-mock
-- [ ] **Live smoke test on the owner's Google account — BLOCKED (owner action):** see
-      [`GOOGLE_SMOKE_TEST.md`](GOOGLE_SMOKE_TEST.md)
+- [~] **Live smoke test on the owner's Google account:** partly done 2026-12-29 (Phase 5 gate)
 
 ### M1 completion gate
 
-| Gate                                                      | Status  | Evidence                                                                                |
-| --------------------------------------------------------- | ------- | --------------------------------------------------------------------------------------- |
-| Real-account smoke test imports expected tasks, no writes | BLOCKED | Needs the owner's OAuth client + consent; checklist in `GOOGLE_SMOKE_TEST.md`           |
-| Date-only due dates unchanged across timezones            | [~]     | Unit + integration + e2e on fixtures (A04); live confirmation is part of the smoke test |
-| Two-user isolation                                        | [x]     | Integration `isolation.test.ts`, e2e `journey.spec.ts`; OAuth states reject other users |
+| Gate                                                      | Status | Evidence                                                                                                  |
+| --------------------------------------------------------- | ------ | --------------------------------------------------------------------------------------------------------- |
+| Real-account smoke test imports expected tasks, no writes | [~]    | Live import with a read-only grant, 2026-12-29; the open steps are listed under Phase 5                   |
+| Date-only due dates unchanged across timezones            | [x]    | Unit + integration + e2e on fixtures (A04); live 2026-12-29: 16 due dates identical in New York and Tokyo |
+| Two-user isolation                                        | [x]    | Integration `isolation.test.ts`, e2e `journey.spec.ts`; OAuth states reject other users                   |
 
 ### Acceptance cases added in Phase 2 (fake Google)
 
@@ -197,17 +196,17 @@ key exists — so the live gate is open and the shipped mode for a real deployme
 - [x] Effective deadline precedence with provenance and visible disagreements on the
       dashboard and task page
 - [x] Canvas scope inventory recorded in `PROVIDER_ACCESS.md`
-- [ ] **Live Canvas validation — BLOCKED (institution):** needs a developer key, the exact base
-      URL, and the scopes it enables
+- [x] **Live Canvas validation:** done 2026-12-29 with the owner's personal token instead of a
+      developer key (Phase 6 gate)
 
 ### M2 completion gate
 
-| Gate                                            | Status  | Evidence                                                                        |
-| ----------------------------------------------- | ------- | ------------------------------------------------------------------------------- |
-| Official-shape fixtures pass                    | [x]     | `canvas-sync`, `canvas-live`, `linking` integration tests; `canvas.spec.ts` e2e |
-| Live allowed account validates dates/access     | BLOCKED | No institution developer key                                                    |
-| No Canvas write calls exist                     | [x]     | Client has only GET listing methods; tests assert every API call is `GET`       |
-| If OAuth is blocked, manual mode ships labelled | [x]     | Live mode without a key shows "Canvas connection unavailable" + manual details  |
+| Gate                                            | Status | Evidence                                                                                                   |
+| ----------------------------------------------- | ------ | ---------------------------------------------------------------------------------------------------------- |
+| Official-shape fixtures pass                    | [x]    | `canvas-sync`, `canvas-live`, `linking` integration tests; `canvas.spec.ts` e2e                            |
+| Live allowed account validates dates/access     | [x]    | 2026-12-29, personal token: of the due dates teachers also typed into titles, 48 of 48 match to the minute |
+| No Canvas write calls exist                     | [x]    | Client has only GET listing methods; tests assert every API call is `GET`                                  |
+| If OAuth is blocked, manual mode ships labelled | [x]    | Live mode without a key shows "Canvas connection unavailable" + manual details                             |
 
 ### Acceptance cases added in Phase 3
 
@@ -279,21 +278,21 @@ Anthropic API key for this app yet, so the live AI gate is open.
 - [x] AI data-use consent (versioned notice) and a per-student spend limit in Settings; the task
       page shows exactly what will be sent, the rule applied, the cost ceiling and the effects
       before the Approve button
-- [ ] **Live AI generation — BLOCKED (owner):** needs an Anthropic API key for this app and a
-      decision on the model (default `claude-opus-5-5`) and spend limit
+- [x] **Live AI generation:** 2026-12-29, one outline approved by the owner, with the owner's key,
+      model (`claude-sonnet-5-6`) and $2.00 limit
 
 ### M3 completion gate
 
-| Gate                                                   | Status  | Evidence                                                                                      |
-| ------------------------------------------------------ | ------- | --------------------------------------------------------------------------------------------- |
-| Invalid approvals cause no generation or side effects  | [x]     | `approvals.test.ts`: wrong hash, unknown/deferred actions, consent missing → no job, no call  |
-| Expired approvals cause none                           | [x]     | Decision after 24 h → 410; execution after 15 min → `expired`, reservation released, no call  |
-| Cross-user approvals cause none                        | [x]     | Other student gets 404 on view/decide/cancel/policy/create; no rows created (integ. + e2e)    |
-| Stale approvals cause none                             | [x]     | Source or policy change before/after approval → invalidated, no call (A11)                    |
-| Tampered approvals cause none                          | [x]     | Payload altered in the DB after approval → `payload_integrity`, no call                       |
-| Replayed approvals cause none                          | [x]     | Same key replays; 6 concurrent approvals → 1; concurrent workers + re-delivery → 1 model call |
-| Prompt-injection fixtures grant no authority           | [x]     | A14 test: injected note stays in the data document; "approved/completed" output rejected      |
-| A real model produces a validated artifact (live gate) | BLOCKED | No Anthropic API key; only the adapter's request shape is verified, against a fake `fetch`    |
+| Gate                                                   | Status | Evidence                                                                                                       |
+| ------------------------------------------------------ | ------ | -------------------------------------------------------------------------------------------------------------- |
+| Invalid approvals cause no generation or side effects  | [x]    | `approvals.test.ts`: wrong hash, unknown/deferred actions, consent missing → no job, no call                   |
+| Expired approvals cause none                           | [x]    | Decision after 24 h → 410; execution after 15 min → `expired`, reservation released, no call                   |
+| Cross-user approvals cause none                        | [x]    | Other student gets 404 on view/decide/cancel/policy/create; no rows created (integ. + e2e)                     |
+| Stale approvals cause none                             | [x]    | Source or policy change before/after approval → invalidated, no call (A11)                                     |
+| Tampered approvals cause none                          | [x]    | Payload altered in the DB after approval → `payload_integrity`, no call                                        |
+| Replayed approvals cause none                          | [x]    | Same key replays; 6 concurrent approvals → 1; concurrent workers + re-delivery → 1 model call                  |
+| Prompt-injection fixtures grant no authority           | [x]    | A14 test: injected note stays in the data document; "approved/completed" output rejected                       |
+| A real model produces a validated artifact (live gate) | [x]    | 2026-12-29: 1 call, no repair, 2 citations verified, saved as v1 (not simulated), $0.0133 of a $0.0669 ceiling |
 
 ### Acceptance cases added in Phase 4
 
@@ -345,16 +344,17 @@ them single-owner and local and gives the owner what they need to run the real-a
       reconnect) and an updated `docs/GOOGLE_SMOKE_TEST.md` (adds revoke → reconnect and the
       second-account check)
 - [x] Reconnect message explains the testing-mode expiry
-- [ ] **Owner smoke test on the real account — owner action** (`docs/GOOGLE_SMOKE_TEST.md`)
+- [~] **Owner smoke test on the real account:** steps 1–4, 6 and 12 pass (2026-12-29); 5, 7–11
+  and 13 are open (`docs/GOOGLE_SMOKE_TEST.md`)
 
 ### Phase 5 gate
 
-| Gate                                                 | Status           | Evidence                                                               |
-| ---------------------------------------------------- | ---------------- | ---------------------------------------------------------------------- |
-| Only the owner's email can sign in (S01)             | [~]              | Config + predicate unit tests; hooks wired; full flow is smoke step 13 |
-| Real account imports tasks without writes            | **owner action** | Smoke steps 1–8 (Phase 2 fake-Google tests pass)                       |
-| Date-only due dates unchanged across timezones (S02) | [~]              | e2e A04 passes; real-account check is smoke steps 5–6                  |
-| Revoked grant → "Reconnect required" (S05)           | [~]              | Phase 2 integration tests; real-account check is smoke steps 11–12     |
+| Gate                                                 | Status | Evidence                                                                                                                                   |
+| ---------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Only the owner's email can sign in (S01)             | [~]    | Config + predicate unit tests; hooks wired; full flow is smoke step 13                                                                     |
+| Real account imports tasks without writes            | [~]    | Live 2026-12-29: the chosen lists import, and the grant is `tasks.readonly`, so Google itself refuses writes. Open: steps 5, 7, 8          |
+| Date-only due dates unchanged across timezones (S02) | [x]    | e2e A04; live 2026-12-29: 16 due dates identical in New York and Tokyo (step 6)                                                            |
+| Revoked grant → "Reconnect required" (S05)           | [~]    | Phase 2 integration tests; live 2026-12-29: an expired grant (`invalid_grant`) was reconnected (step 12). Open: revoking by hand (step 11) |
 
 ### Phase 5 verification log (2026-12-12, local container, PostgreSQL 16)
 
@@ -397,18 +397,19 @@ has been made to the school's Canvas** — that needs the owner's token.
       runs looped; with `turbopackFileSystemCacheForDev: false` three consecutive runs passed).
       The flag is in `next.config.ts`, so it also protects the owner's `npm run dev` restarts.
       Playwright no longer reuses stray servers and shuts the dev server down gracefully.
-- [ ] **Owner smoke test with their Canvas token — owner action** (school allows personal
-      tokens, owner confirmed 2026-12-13); checklist in [`CANVAS_SMOKE_TEST.md`](CANVAS_SMOKE_TEST.md)
+- [~] **Owner smoke test with their Canvas token** (school allows personal tokens, owner confirmed
+  2026-12-13): steps 1–7 pass (2026-12-29); 8–10 are open
+  ([`CANVAS_SMOKE_TEST.md`](CANVAS_SMOKE_TEST.md))
 
 ### Phase 6 gate
 
-| Gate                                                   | Status           | Evidence                                                                 |
-| ------------------------------------------------------ | ---------------- | ------------------------------------------------------------------------ |
-| Non-GET never leaves the process (S06)                 | [x]              | `canvas-read-only.test.ts`; fake records only GETs across a full sync    |
-| Foreign host / redirect refused before the token (S07) | [x]              | Unit + `canvas-live` integration tests                                   |
-| Token in no log, row or URL (S08)                      | [x]              | `canvas-live`: every table and all log lines scanned for the token       |
-| Rejected token is honest; Tasks keep working (S09)     | [x]              | Connect → `token_rejected`; mid-sync → needs reconnect after one request |
-| Reads the owner's real courses                         | **owner action** | Needs the owner's token on their machine                                 |
+| Gate                                                   | Status | Evidence                                                                                 |
+| ------------------------------------------------------ | ------ | ---------------------------------------------------------------------------------------- |
+| Non-GET never leaves the process (S06)                 | [x]    | `canvas-read-only.test.ts`; fake records only GETs across a full sync                    |
+| Foreign host / redirect refused before the token (S07) | [x]    | Unit + `canvas-live` integration tests                                                   |
+| Token in no log, row or URL (S08)                      | [x]    | `canvas-live`: every table and all log lines scanned for the token                       |
+| Rejected token is honest; Tasks keep working (S09)     | [x]    | Connect → `token_rejected`; mid-sync → needs reconnect after one request                 |
+| Reads the owner's real courses                         | [x]    | 2026-12-29: 14 courses, 124 assignments, 18 course pages, 98 calendar events; `GET` only |
 
 ### Phase 6 verification log (2026-12-12, local container, PostgreSQL 16)
 
@@ -460,15 +461,15 @@ mock AI provider and synthetic Canvas data. **No real model has been called.**
 
 ### Phase 7 gate
 
-| Gate                                                                | Status | Evidence                                                                                |
-| ------------------------------------------------------------------- | ------ | --------------------------------------------------------------------------------------- |
-| Phase 4 approval tests pass with modes                              | [x]    | `approvals.test.ts`: all A11–A22 cases rewritten for modes, 43 tests                    |
-| "off" and "outline only" refuse drafts at creation (S10)            | [x]    | Integration (`course modes` block) + e2e (UI disables, API refuses)                     |
-| …and at execution (S11)                                             | [x]    | Integration: mode changed behind the service's back → worker invalidates, no model call |
-| A mode change invalidates open requests                             | [x]    | Integration (course and "No course") + e2e (Settings → request "No longer valid")       |
-| Open quiz with drafts on → source list only (S17)                   | [x]    | Unit (every mode) + integration                                                         |
-| Course page saying "submit now" stays data (S14)                    | [x]    | Integration: text only inside SOURCES, no script tags, submission claim rejected        |
-| Migration keeps "prohibited" as off and never upgrades to drafts on | [x]    | Manual check on a scratch database (log below)                                          |
+| Gate                                                                | Status | Evidence                                                                                               |
+| ------------------------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------ |
+| Phase 4 approval tests pass with modes                              | [x]    | `approvals.test.ts`: all A11–A22 cases rewritten for modes, 43 tests                                   |
+| "off" and "outline only" refuse drafts at creation (S10)            | [x]    | Integration (`course modes` block) + e2e (UI disables, API refuses)                                    |
+| …and at execution (S11)                                             | [x]    | Integration: mode changed behind the service's back → worker invalidates, no model call                |
+| A mode change invalidates open requests                             | [x]    | Integration (course and "No course") + e2e (Settings → request "No longer valid")                      |
+| Open quiz with drafts on → source list only (S17)                   | [x]    | Unit (every mode) + integration; live 2026-12-29: an open New Quizzes quiz offers only the source list |
+| Course page saying "submit now" stays data (S14)                    | [x]    | Integration: text only inside SOURCES, no script tags, submission claim rejected                       |
+| Migration keeps "prohibited" as off and never upgrades to drafts on | [x]    | Manual check on a scratch database (log below)                                                         |
 
 ### Phase 7 verification log (2026-12-12, local container, PostgreSQL 16)
 
@@ -539,9 +540,10 @@ AI provider and synthetic Canvas/Tasks data. **No real model has been called.**
 | `npm run build`                                | pass                                           |
 | Real Claude API call                           | **not run** — no API key                       |
 
-Known limits: exact test times typed in the browser use the computer's timezone (normally the
-owner's); the schedule targets 2 sessions per topic plus a final practice quiz, at most 30;
-study packs are shown as plain text, not rendered Markdown; deleting imported Canvas data also
+Known limits: exact test times typed in the browser use the computer's timezone (fixed later in
+`claude/post-v2-polish` to use the owner's saved profile timezone); the schedule targets 2
+sessions per topic plus a final practice quiz, at most 30; study packs are shown as plain text,
+not rendered Markdown (fixed in `claude/post-v2-followups`); deleting imported Canvas data also
 deletes tests linked to its courses and their study packs.
 
 ## Follow-ups after plan v2 (2026-12-15)
@@ -602,14 +604,74 @@ setup steps that need no Google sign-in.
 
 ## Change log
 
-| Date       | Change                                                                                                                                                                   |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 2026-11-04 | Plan created; Phase 1 implemented (mock mode).                                                                                                                           |
-| 2026-11-05 | Phase 1 CI green. Phase 2 (M1) implemented and verified against a fake Google; live smoke test blocked on owner setup.                                                   |
-| 2026-11-05 | Phase 2 CI green. Phase 3 (M2) implemented against synthetic + fake Canvas; live Canvas blocked on institution developer key.                                            |
-| 2026-12-01 | Phase 4 (M3) implemented: approval engine, budgets, validated mock-AI artifacts; live AI blocked on an API key.                                                          |
-| 2026-12-12 | Plan v2 (single owner). Phases 5–6 implemented. Phase 7: course modes and source lists; mock AI only.                                                                    |
-| 2026-12-12 | Phase 8: test prep — confirmed tests, cited study packs, practice quiz, deterministic schedule; mock AI only.                                                            |
-| 2026-12-13 | All phases merged; CI green on `main` (8506fd9). Canvas smoke checklist added. Owner smoke tests (Google, Canvas) still open.                                            |
-| 2026-12-13 | PR #12: new users start with the browser's timezone (migration drops the `"UTC"` default); deterministic timezone list.                                                  |
-| 2026-12-15 | Follow-ups: CSP script nonce, rendered Markdown, AI price recheck, e2e isolation from a live `.env.local`, docs; owner setup checked locally (redirect URIs registered). |
+| Date       | Change                                                                                                                                                                       |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-11-04 | Plan created; Phase 1 implemented (mock mode).                                                                                                                               |
+| 2026-11-05 | Phase 1 CI green. Phase 2 (M1) implemented and verified against a fake Google; live smoke test blocked on owner setup.                                                       |
+| 2026-11-05 | Phase 2 CI green. Phase 3 (M2) implemented against synthetic + fake Canvas; live Canvas blocked on institution developer key.                                                |
+| 2026-12-01 | Phase 4 (M3) implemented: approval engine, budgets, validated mock-AI artifacts; live AI blocked on an API key.                                                              |
+| 2026-12-12 | Plan v2 (single owner). Phases 5–6 implemented. Phase 7: course modes and source lists; mock AI only.                                                                        |
+| 2026-12-12 | Phase 8: test prep — confirmed tests, cited study packs, practice quiz, deterministic schedule; mock AI only.                                                                |
+| 2026-12-13 | All phases merged; CI green on `main` (8506fd9). Canvas smoke checklist added. Owner smoke tests (Google, Canvas) still open.                                                |
+| 2026-12-13 | PR #12: new users start with the browser's timezone (migration drops the `"UTC"` default); deterministic timezone list.                                                      |
+| 2026-12-15 | Follow-ups: CSP script nonce, rendered Markdown, AI price recheck, e2e isolation from a live `.env.local`, docs; owner setup checked locally (redirect URIs registered).     |
+| 2026-12-29 | Live checks on the owner's accounts: Google sync, Canvas read, first real AI result. Fixed from real data: New Quizzes not recognised, pages too wide on a phone.            |
+| 2026-12-29 | Polish (`claude/post-v2-polish`): profile timezone for exact test times, expanded A28 checks across Phase 7–8 pages, non-breaking `npm audit fix`, Claude 5.6 pricing added. |
+
+## Polish on branch `claude/post-v2-polish` (2026-12-29)
+
+Stacked on `claude/post-v2-followups` (merged in PR #13): the remaining code-side gaps, then live
+checks on the owner's accounts and fixes for the two problems they showed.
+
+- [x] **Profile timezone for exact test times** (Phase 8 limit): `packages/domain/src/study-schedule.ts`
+      adds `instantToTimeZoneInput` and `timeZoneInputToInstant` (using the same DST rules as
+      `zonedTimeToInstant`); `apps/web/src/components/study.tsx` (`ConfirmTestForm`, `EditTestForm`)
+      and `/study` / `/study/tests/[id]` now label and convert `<input type="datetime-local">`
+      values in the student's saved Scholar AI timezone instead of the browser's local timezone
+      (unit + cross-timezone e2e tests).
+- [x] **Expanded A28 phone-width & accessibility checks:** `apps/web/src/app/globals.css` wraps
+      long links and badges (`overflow-wrap: anywhere`) and prevents grid items from expanding
+      past their track (`min-width: 0`). `tests/e2e/responsive.spec.ts` (running after `study` in
+      `playwright.config.ts`) checks zero horizontal overflow, `<main id="main">`, single `<h1>`,
+      labelled visible controls, and visible keyboard focus across `/dashboard`, `/onboarding`,
+      `/settings`, `/study`, `/tasks/[id]`, `/study/tests/[id]`, and `/study/plans/[id]`.
+- [x] **Non-breaking `npm audit fix`:** updated `package-lock.json` (`cross-spawn`, `domutils`,
+      `vite`); 0 critical advisories remain, and the remaining 11 `prisma` / `@typescript-eslint`
+      CLI/dev advisories are recorded in [`STACK.md`](STACK.md).
+- [x] **Live AI pricing & local configuration:** added `claude-sonnet-5-6` ($2 / $10 per MTok) and
+      `claude-opus-5-6` ($4 / $20 per MTok) to `packages/ai/src/pricing.ts` after checking
+      Anthropic's live pricing and `/v1/models` on 2026-12-29; owner configured
+      `ANTHROPIC_API_KEY`, `AI_MODEL=claude-sonnet-5-6`, and `AI_DAILY_LIMIT_USD=2.00` in
+      `.env.local` (`npm run doctor` → Ready).
+- [x] **First real AI result** (M3 live gate): one outline, approved by the owner, on
+      `claude-sonnet-5-6`. 1 call, no repair, 7.4 s, 1,488 input / 1,027 output tokens, $0.0133 of
+      a $0.0669 ceiling; 2 citations verified; the Google task unchanged.
+- [x] **New Quizzes** (found on live data): Canvas sends them as `external_tool` assignments and
+      marks them only with `is_quiz_lti_assignment`, which the sync ignored. The owner's courses
+      use no other kind, so 0 of 124 assignments counted as quizzes: the open-quiz rule never applied and
+      Test prep never suggested them. Now 34 are recognised and the 12 open ones are limited to
+      source lists. Suggestions leave out Canvas quizzes that are submitted, closed, or undated
+      without a test-like title (teachers also use them for attendance and practice).
+- [x] **Phone width with real names** (A28, found on live data): items in a `.row` could not shrink
+      below a select's longest option, so the task page was 904 px too wide. One CSS rule covers
+      every row, and the A28 check now uses long option names because the fixtures are too short.
+- [~] **Live smoke tests:** Google steps 1–4, 6, 8–12 and Canvas steps 1–10 pass.
+  Google step 12 was verified by disconnecting, completing the read-only consent flow and
+  reconnecting successfully. Canvas step 9 was verified with a temporary invalid-token restart:
+  the app reported "Canvas rejected your token", the real token was restored, and doctor returned
+  Ready. Canvas step 10 was verified with the app's disconnect flow. Canvas step 8 and Google step
+  8 are verified by scope, not account-side UI mutation: Canvas transport enforces allowlisted
+  `GET` requests and Google Tasks uses `tasks.readonly`; neither implementation has a write request.
+- [ ] **Owner:** Google steps 5, 7 and 13; each course's AI mode. The weekly study availability
+      is set to Monday-Friday 17:00-21:00 and Saturday 15:00-20:00 in America/New_York.
+
+### Verification log (2026-12-29, macOS, Docker PostgreSQL 16)
+
+| Check                                                          | Result                                                                                                                       |
+| -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `npm run lint` / `type-check` / Prettier on all modified files | pass                                                                                                                         |
+| `npm test` (unit)                                              | 162 passed (+1 timezone input round-trip / DST / validation test)                                                            |
+| `npm run test:integration`                                     | 129 passed (+2: New Quizzes, suggestion filter); both fail on the old code                                                   |
+| `npm run test:e2e` (mock mode, local Chrome)                   | 28 passed (+1 cross-timezone test-time spec, expanded A28 specs with long names)                                             |
+| `npm run build`                                                | pass                                                                                                                         |
+| Live app on the owner's accounts                               | Google and Canvas syncs succeed; 1 paid AI call, approved by the owner ($0.0133); 5 pages fit a 390 px screen with real data |

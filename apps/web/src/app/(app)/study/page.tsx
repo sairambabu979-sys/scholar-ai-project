@@ -60,13 +60,13 @@ export default async function StudyPage() {
               {c.courseName ? ` · ${c.courseName}` : ""}
             </summary>
             <p className="small muted">{c.why}</p>
-            <ConfirmTestForm candidate={c} courses={courseOptions} />
+            <ConfirmTestForm candidate={c} courses={courseOptions} timeZone={tz} />
           </details>
         ))}
       </section>
       <section className="card stack" aria-labelledby="manual-heading">
         <h2 id="manual-heading">Add a test yourself</h2>
-        <ConfirmTestForm candidate={null} courses={courseOptions} />
+        <ConfirmTestForm candidate={null} courses={courseOptions} timeZone={tz} />
       </section>
     </>
   );

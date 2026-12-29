@@ -94,7 +94,7 @@ export default defineConfig({
     {
       name: "mobile",
       use: { ...devices["Pixel 7"] },
-      dependencies: ["chromium"],
+      dependencies: ["study"],
       testMatch: /responsive\.spec\.ts/,
     },
   ],
