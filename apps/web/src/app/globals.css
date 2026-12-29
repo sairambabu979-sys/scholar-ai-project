@@ -131,6 +131,10 @@ h2 {
   gap: 12px;
   align-items: center;
 }
+/* Let a select shrink below its longest option (real Canvas names are long). */
+.row > * {
+  min-width: 0;
+}
 .stack > * + * {
   margin-top: 12px;
 }

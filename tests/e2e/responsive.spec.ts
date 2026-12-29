@@ -11,9 +11,11 @@ async function expectAccessiblePage(page: Page, path: string, heading?: string |
   await expect(h1).toBeVisible();
   await expect(page.locator("main#main")).toHaveCount(1);
 
-  const overflow = await page.evaluate(
-    () => document.documentElement.scrollWidth - window.innerWidth,
-  );
+  const overflow = await page.evaluate(() => {
+    // Real Canvas course and assignment names are far longer than the fixtures.
+    for (const o of document.querySelectorAll("option")) o.label = "Long course name ".repeat(12);
+    return document.documentElement.scrollWidth - window.innerWidth;
+  });
   expect(overflow, `horizontal overflow on ${path}`).toBeLessThanOrEqual(0);
 
   // Every visible form control must have a label or aria-label.
