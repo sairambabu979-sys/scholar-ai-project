@@ -253,10 +253,46 @@ fieldset {
   padding: 8px 12px;
   margin: 0;
 }
-/* Artifacts are shown as escaped text with whitespace preserved; never rendered as HTML. */
 .artifact-body {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
   border-left: 3px solid var(--border);
   padding: 4px 12px;
+}
+/* Model output and student edits, formatted by components/markdown.ts (escaped text, never HTML). */
+.markdown {
+  overflow-wrap: anywhere;
+}
+.markdown > :first-child {
+  margin-top: 0;
+}
+.markdown > :last-child {
+  margin-bottom: 0;
+}
+.markdown p {
+  white-space: pre-line;
+  margin: 0 0 8px;
+}
+.markdown li > p {
+  margin: 0;
+}
+.markdown h4,
+.markdown h5,
+.markdown h6 {
+  margin: 12px 0 6px;
+}
+.markdown blockquote {
+  margin: 0 0 8px;
+  padding-left: 12px;
+  border-left: 3px solid var(--border);
+  color: var(--muted);
+}
+.markdown pre {
+  margin: 0 0 8px;
+  padding: 8px 10px;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.markdown code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.9em;
 }

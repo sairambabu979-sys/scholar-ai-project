@@ -10,7 +10,30 @@ const PORT = 3100;
 const APP_URL = `http://localhost:${PORT}`;
 const DATABASE_URL = testDatabaseUrl();
 
+// The owner's .env.local fills every variable not set here, so blank the live settings: the test
+// servers never get a real account, token or key, and demo sign-in is not refused (as in CI).
+const ownerSettings = Object.fromEntries(
+  [
+    "AUTH_ALLOWED_EMAILS",
+    "GOOGLE_CLIENT_ID",
+    "GOOGLE_CLIENT_SECRET",
+    "CANVAS_BASE_URL",
+    "CANVAS_ACCESS_TOKEN",
+    "TOKEN_KEY_ID",
+    "TOKEN_ENCRYPTION_KEY_BASE64",
+    "TOKEN_ENCRYPTION_PREVIOUS_KEYS",
+    "AI_PROVIDER",
+    "ANTHROPIC_API_KEY",
+    "AI_MODEL",
+    "AI_EFFORT",
+    "AI_TIMEOUT_SECONDS",
+    "AI_DAILY_LIMIT_USD",
+    "SYNC_INTERVAL_SECONDS",
+  ].map((name) => [name, ""]),
+);
+
 const serverEnv = {
+  ...ownerSettings,
   NODE_ENV: "development",
   APP_URL,
   DATABASE_URL,

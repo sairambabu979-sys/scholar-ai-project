@@ -2,8 +2,10 @@
  * Cost ceilings for approved generations (SCHOLAR_AI_PLAN.md §5 budget reservations).
  *
  * Prices are Anthropic first-party list prices in USD per million tokens, copied from the
- * Claude API reference cached 2026-11-03. They change: recheck before relying on them, and add
- * a model here before configuring it (an unpriced model is refused, never guessed).
+ * Claude API reference cached 2026-11-03 and checked unchanged against the live pricing page
+ * (platform.claude.com/docs/en/about-claude/pricing) on 2026-12-15. They change: recheck
+ * before relying on them, and add a model here before configuring it (an unpriced model is
+ * refused, never guessed).
  *
  * The ceiling is a deliberate over-estimate so a reservation can never be exceeded:
  *  - input tokens are bounded by UTF-8 bytes (a token is at least one byte) plus overhead;
