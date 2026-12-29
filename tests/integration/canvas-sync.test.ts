@@ -1,6 +1,9 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { ProviderError } from "@scholar/integrations";
-import { runCanvasSync } from "../../apps/worker/src/handlers/canvas-sync.ts";
+import { canvasAssignmentSchema, ProviderError } from "@scholar/integrations";
+import {
+  normalizeCanvasAssignment,
+  runCanvasSync,
+} from "../../apps/worker/src/handlers/canvas-sync.ts";
 import { createUser, resetDatabase, testDb } from "../support/db-helpers.ts";
 import { mockCanvas } from "../support/canvas-fixtures.ts";
 
@@ -57,6 +60,21 @@ describe("Canvas sync (mock adapter)", () => {
       include: { submission: true },
     });
     expect(missing.submission).toMatchObject({ missing: true, late: true });
+  });
+
+  it("flags New Quizzes, but not other external tools, as quizzes", () => {
+    const isQuiz = (is_quiz_lti_assignment?: boolean) =>
+      normalizeCanvasAssignment(
+        canvasAssignmentSchema.parse({
+          id: 1,
+          name: "Unit 8 MC Test",
+          submission_types: ["external_tool"],
+          is_quiz_assignment: false,
+          is_quiz_lti_assignment,
+        }),
+        "https://canvas.school.example",
+      ).isQuiz;
+    expect([isQuiz(true), isQuiz(false), isQuiz()]).toEqual([true, false, false]);
   });
 
   it("is idempotent and marks vanished assignments unavailable instead of deleting them", async () => {

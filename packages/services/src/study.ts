@@ -187,11 +187,17 @@ export async function listTestCandidates(
       id: true,
       title: true,
       dueAt: true,
+      lockAt: true,
+      submission: { select: { submittedAt: true } },
       course: { select: { id: true, name: true, courseCode: true } },
     },
   });
   for (const q of quizzes) {
-    if (q.dueAt && q.dueAt.getTime() <= input.now.getTime()) continue;
+    const closesAt = q.dueAt ?? q.lockAt;
+    if (closesAt && closesAt.getTime() <= input.now.getTime()) continue;
+    if (q.submission?.submittedAt) continue;
+    // Teachers also use Canvas quizzes for attendance and practice; undated ones never expire.
+    if (!q.dueAt && !looksLikeTest(q.title)) continue;
     const date: TestDateJson = q.dueAt
       ? { kind: "instant", at: q.dueAt.toISOString() }
       : { kind: "unknown" };

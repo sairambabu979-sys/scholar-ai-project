@@ -100,7 +100,10 @@ export function normalizeCanvasAssignment(a: CanvasAssignment, origin: string) {
     pointsPossible: typeof a.points_possible === "number" ? a.points_possible : null,
     rubric: rubric.length > 0 ? rubric : null,
     isQuiz: Boolean(
-      a.is_quiz_assignment || a.quiz_id || a.submission_types.includes("online_quiz"),
+      a.is_quiz_assignment ||
+      a.is_quiz_lti_assignment ||
+      a.quiz_id ||
+      a.submission_types.includes("online_quiz"),
     ),
     lockedForUser: Boolean(a.locked_for_user),
   };

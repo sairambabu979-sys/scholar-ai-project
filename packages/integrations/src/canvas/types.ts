@@ -50,6 +50,8 @@ export const canvasAssignmentSchema = z.object({
     .nullable()
     .optional(),
   is_quiz_assignment: z.boolean().nullable().optional(),
+  /** New Quizzes: an `external_tool` assignment with no quiz_id and is_quiz_assignment false. */
+  is_quiz_lti_assignment: z.boolean().nullable().optional(),
   quiz_id: id.nullable().optional(),
   locked_for_user: z.boolean().nullable().optional(),
   workflow_state: z.string().max(64).nullable().optional(),

@@ -7,7 +7,7 @@
  */
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { updatePreferences } from "@scholar/db";
+import { updatePreferences, type Prisma } from "@scholar/db";
 import {
   confirmTest,
   createStudyProposal,
@@ -142,6 +142,24 @@ describe("test candidates and confirmation", () => {
       where: { userId: s.user.id, action: "test.confirmed", targetId: testId },
     });
     expect(audit).not.toBeNull();
+  });
+
+  it("leaves out Canvas quizzes that are closed, submitted, or undated without a test-like title", async () => {
+    const s = await assistanceStudent(db, "alice@example.test");
+    const where = { userId: s.user.id, externalId: "50012" };
+    const suggestedWith = async (data: Prisma.AssignmentUpdateManyMutationInput) => {
+      await db.assignment.updateMany({ where, data });
+      return (await candidates(s)).some((c) => c.source === "canvas_quiz");
+    };
+    expect(await suggestedWith({ dueAt: null })).toBe(true); // "Quiz 4: Cellular Respiration"
+    expect(await suggestedWith({ title: "Attendance" })).toBe(false);
+    expect(await suggestedWith({ title: "Quiz 4", lockAt: s.clock.now() })).toBe(false);
+    expect(await suggestedWith({ lockAt: null })).toBe(true);
+    await db.submissionSnapshot.updateMany({
+      where: { assignment: where },
+      data: { submittedAt: s.clock.now() },
+    });
+    expect(await suggestedWith({})).toBe(false);
   });
 
   it("refuses duplicates and other people's source records", async () => {
