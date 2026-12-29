@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
   EMPTY_AVAILABILITY,
   computeStudySchedule,
+  instantToTimeZoneInput,
   looksLikeTest,
   parseAvailability,
   sessionFocuses,
+  timeZoneInputToInstant,
   zonedTimeToInstant,
   type WeeklyAvailability,
 } from "@scholar/domain";
@@ -44,6 +46,27 @@ describe("local time → instant (DST-aware)", () => {
     );
     // 01:30 happens twice on 2026-11-01: the first (EDT) is used.
     expect(zonedTimeToInstant("2026-11-01", 90, NY).toISOString()).toBe("2026-11-01T05:30:00.000Z");
+  });
+
+  it("round-trips <input type=datetime-local> strings in the student's timezone", () => {
+    expect(instantToTimeZoneInput(new Date("2026-03-09T22:00:00.000Z"), NY)).toBe(
+      "2026-03-09T18:00",
+    );
+    expect(instantToTimeZoneInput(new Date("2026-11-10T15:00:00.000Z"), "Asia/Tokyo")).toBe(
+      "2026-11-11T00:00",
+    );
+    expect(timeZoneInputToInstant("2026-03-07T18:00", NY)?.toISOString()).toBe(
+      "2026-03-07T23:00:00.000Z",
+    );
+    expect(timeZoneInputToInstant("2026-03-09T18:00", NY)?.toISOString()).toBe(
+      "2026-03-09T22:00:00.000Z",
+    );
+    expect(timeZoneInputToInstant("2026-03-08T02:30", NY)?.toISOString()).toBe(
+      "2026-03-08T07:30:00.000Z",
+    );
+    for (const bad of ["", "2026-02-30T10:00", "2026-03-10T25:00", "not-a-date"]) {
+      expect(timeZoneInputToInstant(bad, NY)).toBeNull();
+    }
   });
 });
 

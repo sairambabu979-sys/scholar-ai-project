@@ -37,7 +37,7 @@ export default async function TestPage(props: { params: Promise<{ id: string }> 
       </p>
       <section className="card stack" aria-labelledby="details-heading">
         <h2 id="details-heading">Test details</h2>
-        <EditTestForm testId={test.id} date={test.date} topics={test.topics} />
+        <EditTestForm testId={test.id} date={test.date} topics={test.topics} timeZone={tz} />
       </section>
       <section className="card stack" aria-labelledby="pack-heading" data-testid="study-panel">
         <h2 id="pack-heading">

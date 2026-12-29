@@ -54,6 +54,7 @@ body {
 }
 a {
   color: var(--accent);
+  overflow-wrap: anywhere;
 }
 :focus-visible {
   outline: 3px solid var(--focus);
@@ -202,7 +203,8 @@ label {
   border-radius: 999px;
   border: 1px solid var(--border);
   color: var(--muted);
-  white-space: nowrap;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 .badge.mock {
   border-color: var(--mock-bg);
@@ -234,6 +236,9 @@ label {
   display: grid;
   gap: 16px;
   grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+}
+.grid > * {
+  min-width: 0;
 }
 .steps {
   padding-left: 20px;

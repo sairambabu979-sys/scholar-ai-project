@@ -539,9 +539,10 @@ AI provider and synthetic Canvas/Tasks data. **No real model has been called.**
 | `npm run build`                                | pass                                           |
 | Real Claude API call                           | **not run** — no API key                       |
 
-Known limits: exact test times typed in the browser use the computer's timezone (normally the
-owner's); the schedule targets 2 sessions per topic plus a final practice quiz, at most 30;
-study packs are shown as plain text, not rendered Markdown; deleting imported Canvas data also
+Known limits: exact test times typed in the browser use the computer's timezone (fixed later in
+`claude/post-v2-polish` to use the owner's saved profile timezone); the schedule targets 2
+sessions per topic plus a final practice quiz, at most 30; study packs are shown as plain text,
+not rendered Markdown (fixed in `claude/post-v2-followups`); deleting imported Canvas data also
 deletes tests linked to its courses and their study packs.
 
 ## Follow-ups after plan v2 (2026-12-15)
@@ -613,3 +614,42 @@ setup steps that need no Google sign-in.
 | 2026-12-13 | All phases merged; CI green on `main` (8506fd9). Canvas smoke checklist added. Owner smoke tests (Google, Canvas) still open.                                            |
 | 2026-12-13 | PR #12: new users start with the browser's timezone (migration drops the `"UTC"` default); deterministic timezone list.                                                  |
 | 2026-12-15 | Follow-ups: CSP script nonce, rendered Markdown, AI price recheck, e2e isolation from a live `.env.local`, docs; owner setup checked locally (redirect URIs registered). |
+| 2026-12-29 | Polish (`claude/post-v2-polish`): profile timezone for exact test times, expanded A28 checks across Phase 7–8 pages, non-breaking `npm audit fix`.                       |
+
+## Polish on branch `claude/post-v2-polish` (2026-12-29)
+
+Stacked on `claude/post-v2-followups` to address remaining code-side gaps without changing
+owner-gate status:
+
+- [x] **Profile timezone for exact test times** (Phase 8 limit): `packages/domain/src/study-schedule.ts`
+      adds `instantToTimeZoneInput` and `timeZoneInputToInstant` (using the same DST rules as
+      `zonedTimeToInstant`); `apps/web/src/components/study.tsx` (`ConfirmTestForm`, `EditTestForm`)
+      and `/study` / `/study/tests/[id]` now label and convert `<input type="datetime-local">`
+      values in the student's saved Scholar AI timezone instead of the browser's local timezone
+      (unit + cross-timezone e2e tests).
+- [x] **Expanded A28 phone-width & accessibility checks:** `apps/web/src/app/globals.css` wraps
+      long links and badges (`overflow-wrap: anywhere`) and prevents grid items from expanding
+      past their track (`min-width: 0`). `tests/e2e/responsive.spec.ts` (running after `study` in
+      `playwright.config.ts`) checks zero horizontal overflow, `<main id="main">`, single `<h1>`,
+      labelled visible controls, and visible keyboard focus across `/dashboard`, `/onboarding`,
+      `/settings`, `/study`, `/tasks/[id]`, `/study/tests/[id]`, and `/study/plans/[id]`.
+- [x] **Non-breaking `npm audit fix`:** updated `package-lock.json` (`cross-spawn`, `domutils`,
+      `vite`); 0 critical advisories remain, and the remaining 11 `prisma` / `@typescript-eslint`
+      CLI/dev advisories are recorded in [`STACK.md`](STACK.md).
+- [ ] **Owner:** local worker synced Canvas (`courses: 14`, `assignmentsFetched: 124`,
+      `coursePages: 18`, `calendarItems: 98`), while Google Tasks requires reconnect
+      (`invalid_grant` after Testing-mode expiry). Browser smoke tests
+      ([`GOOGLE_SMOKE_TEST.md`](GOOGLE_SMOKE_TEST.md),
+      [`CANVAS_SMOKE_TEST.md`](CANVAS_SMOKE_TEST.md)), course modes, weekly availability, and
+      live AI key setup remain owner actions.
+
+### Verification log (2026-12-29, macOS, Docker PostgreSQL 16)
+
+| Check                                                          | Result                                                            |
+| -------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `npm run lint` / `type-check` / Prettier on all modified files | pass                                                              |
+| `npm test` (unit)                                              | 162 passed (+1 timezone input round-trip / DST / validation test) |
+| `npm run test:integration`                                     | 127 passed                                                        |
+| `npm run test:e2e` (mock mode, local Chrome)                   | 28 passed (+1 cross-timezone test-time spec, expanded A28 specs)  |
+| `npm run build`                                                | pass                                                              |
+| Real Google / Claude call                                      | **not run** — Google needs reconnect; no Anthropic API key        |

@@ -11,7 +11,7 @@
  *  - local times are converted with the owner's timezone on each date, so DST changes move
  *    blocks correctly (a nonexistent local time moves forward; a repeated one takes the first).
  */
-import { addDays, todayInTimeZone, type DateOnly } from "./dates.ts";
+import { addDays, isValidDateOnly, todayInTimeZone, type DateOnly } from "./dates.ts";
 
 export const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
 export type Weekday = (typeof WEEKDAYS)[number];
@@ -146,6 +146,30 @@ export function zonedTimeToInstant(date: DateOnly, minutes: number, tz: string):
   );
   if (valid.length > 0) return new Date(Math.min(...valid));
   return new Date(naive - before); // in a gap: the same wall time read with the old offset
+}
+
+const DATETIME_LOCAL = /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})(?::\d{2})?$/;
+
+/** Format an instant as `YYYY-MM-DDTHH:mm` for `<input type="datetime-local">` in `tz`. */
+export function instantToTimeZoneInput(instant: Date, tz: string): string {
+  const parts = formatterFor(tz).formatToParts(instant);
+  const get = (t: string) => parts.find((p) => p.type === t)!.value;
+  return `${get("year")}-${get("month")}-${get("day")}T${get("hour")}:${get("minute")}`;
+}
+
+/**
+ * Parse a `<input type="datetime-local">` value (`YYYY-MM-DDTHH:mm`) in `tz` into a UTC
+ * instant, using the same DST rules as `zonedTimeToInstant`. Returns null when invalid.
+ */
+export function timeZoneInputToInstant(value: string, tz: string): Date | null {
+  const m = DATETIME_LOCAL.exec(value.trim());
+  if (!m) return null;
+  const date = m[1]!;
+  if (!isValidDateOnly(date)) return null;
+  const hour = Number(m[2]);
+  const minute = Number(m[3]);
+  if (hour > 23 || minute > 59) return null;
+  return zonedTimeToInstant(date, hour * 60 + minute, tz);
 }
 
 const WEEKDAY_OF_UTC_DAY: Weekday[] = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"].map(
