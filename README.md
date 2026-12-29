@@ -17,8 +17,8 @@ choose lists → background worker imports tasks → dashboard (overdue / today 
 later / no date / completed) with sync freshness, manual sync and disconnect. Durable Postgres
 job queue and worker. Strict configuration validation.
 
-**Phase 2 (live Google Tasks, read-only)** — implemented and tested against a fake Google, but
-**not yet verified with a real Google account**. With `INTEGRATIONS_MODE=live`, students sign in
+**Phase 2 (live Google Tasks, read-only)** — tested against a fake Google, and sign-in, sync and
+reconnect work on a real account (2026-12-29). With `INTEGRATIONS_MODE=live`, students sign in
 with Google (identity scopes only) and separately connect Google Tasks with the read-only
 scope. Tokens are stored with envelope encryption, refreshed with one refresh per connection,
 and erased + revoked on disconnect. To run it yourself, follow
@@ -30,8 +30,8 @@ confirm), see the description as safe plain text, your own submission state, and
 effective deadline with its source. Canvas is read with your personal token (Phase 6); without
 one, you add assignment details by hand.
 
-**Phase 4 (approval-first AI assistance)** — implemented and tested with a labelled mock AI
-provider; **no real model has been called** (no API key yet). On a task page you prepare a
+**Phase 4 (approval-first AI assistance)** — tested with a labelled mock AI provider, plus one
+approved request to a real model (`claude-sonnet-5-6`, 2026-12-29). On a task page you prepare a
 request (what it may be is set by the course's mode, Phase 7) and see exactly what would be
 sent, the rule applied, the cost ceiling and the effects before you approve. Approval is
 single-use and expires; the worker re-checks everything before calling the model, validates the
@@ -41,13 +41,13 @@ Canvas.
 
 **Phase 5 (your real Google Tasks)** — single-owner sign-in (only the address in
 `AUTH_ALLOWED_EMAILS` can sign in), the web server bound to your machine, `npm run doctor`, and a
-setup guide. Verified in tests; the real-account check is yours to run
-([`docs/GOOGLE_SMOKE_TEST.md`](docs/GOOGLE_SMOKE_TEST.md)).
+setup guide. The checks still to do on the real account (disconnect, revoke, second account) are
+in [`docs/GOOGLE_SMOKE_TEST.md`](docs/GOOGLE_SMOKE_TEST.md).
 
 **Phase 6 (Canvas with your personal token)** — reads your courses, assignments, course pages
 and calendar with a token you keep in `.env.local`. Only read (`GET`) requests can leave the
-app; the token is never stored, logged or shared. Tested against a fake Canvas; your own check
-needs your token ([`docs/LOCAL_SETUP.md`](docs/LOCAL_SETUP.md) section 4).
+app; the token is never stored, logged or shared. Tested against a fake Canvas, and it reads a
+real one (2026-12-29); setup is in [`docs/LOCAL_SETUP.md`](docs/LOCAL_SETUP.md) section 4.
 
 **Phase 7 (course modes and assignment help)** — each course has a mode you set: **outline
 only** (default: outlines, source lists from your course pages, feedback on your own draft),
@@ -63,8 +63,8 @@ that cite your material, flashcards and a practice quiz. The study schedule is c
 your weekly availability, handles daylight-saving changes, and never reaches the test. Practice
 answers stay on your computer.
 
-All four capabilities of plan v2 are built. What remains is yours: real Google and Canvas
-checks, and an Anthropic API key if you want real AI output. See
+All four capabilities of plan v2 are built. What remains is yours: the last smoke-test steps,
+each course's AI mode, and your weekly study availability. See
 [`docs/PROVIDER_ACCESS.md`](docs/PROVIDER_ACCESS.md) for the external prerequisites.
 
 ## Quick start (local, mock mode)
