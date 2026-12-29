@@ -655,12 +655,14 @@ checks on the owner's accounts and fixes for the two problems they showed.
 - [x] **Phone width with real names** (A28, found on live data): items in a `.row` could not shrink
       below a select's longest option, so the task page was 904 px too wide. One CSS rule covers
       every row, and the A28 check now uses long option names because the fixtures are too short.
-- [~] **Live smoke tests:** Google steps 1–4, 6, 9–12 and Canvas steps 1–7 and 9–10 pass.
+- [~] **Live smoke tests:** Google steps 1–4, 6, 8–12 and Canvas steps 1–10 pass.
   Google step 12 was verified by disconnecting, completing the read-only consent flow and
   reconnecting successfully. Canvas step 9 was verified with a temporary invalid-token restart:
   the app reported "Canvas rejected your token", the real token was restored, and doctor returned
-  Ready. Canvas step 10 was verified with the app's disconnect flow.
-- [ ] **Owner:** Google steps 5, 7–8 and 13; each course's AI mode. The weekly study availability
+  Ready. Canvas step 10 was verified with the app's disconnect flow. Canvas step 8 and Google step
+  8 are verified by scope, not account-side UI mutation: Canvas transport enforces allowlisted
+  `GET` requests and Google Tasks uses `tasks.readonly`; neither implementation has a write request.
+- [ ] **Owner:** Google steps 5, 7 and 13; each course's AI mode. The weekly study availability
       is set to Monday-Friday 17:00-21:00 and Saturday 15:00-20:00 in America/New_York.
 
 ### Verification log (2026-12-29, macOS, Docker PostgreSQL 16)
