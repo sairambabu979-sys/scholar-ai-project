@@ -164,6 +164,8 @@ describe("prompts (A14)", () => {
 describe("cost ceilings (A21)", () => {
   it("prices only known models and bounds every call", () => {
     expect(priceFor("claude-opus-5-5")).toEqual({ inputUsdPerMTok: 4, outputUsdPerMTok: 20 });
+    expect(priceFor("claude-opus-5-6")).toEqual({ inputUsdPerMTok: 4, outputUsdPerMTok: 20 });
+    expect(priceFor("claude-sonnet-5-6")).toEqual({ inputUsdPerMTok: 2, outputUsdPerMTok: 10 });
     expect(priceFor("gpt-whatever")).toBeUndefined();
     expect(priceFor("toString")).toBeUndefined();
     const price = priceFor("claude-opus-5-5")!;

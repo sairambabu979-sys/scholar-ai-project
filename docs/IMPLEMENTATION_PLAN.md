@@ -603,18 +603,18 @@ setup steps that need no Google sign-in.
 
 ## Change log
 
-| Date       | Change                                                                                                                                                                   |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 2026-11-04 | Plan created; Phase 1 implemented (mock mode).                                                                                                                           |
-| 2026-11-05 | Phase 1 CI green. Phase 2 (M1) implemented and verified against a fake Google; live smoke test blocked on owner setup.                                                   |
-| 2026-11-05 | Phase 2 CI green. Phase 3 (M2) implemented against synthetic + fake Canvas; live Canvas blocked on institution developer key.                                            |
-| 2026-12-01 | Phase 4 (M3) implemented: approval engine, budgets, validated mock-AI artifacts; live AI blocked on an API key.                                                          |
-| 2026-12-12 | Plan v2 (single owner). Phases 5–6 implemented. Phase 7: course modes and source lists; mock AI only.                                                                    |
-| 2026-12-12 | Phase 8: test prep — confirmed tests, cited study packs, practice quiz, deterministic schedule; mock AI only.                                                            |
-| 2026-12-13 | All phases merged; CI green on `main` (8506fd9). Canvas smoke checklist added. Owner smoke tests (Google, Canvas) still open.                                            |
-| 2026-12-13 | PR #12: new users start with the browser's timezone (migration drops the `"UTC"` default); deterministic timezone list.                                                  |
-| 2026-12-15 | Follow-ups: CSP script nonce, rendered Markdown, AI price recheck, e2e isolation from a live `.env.local`, docs; owner setup checked locally (redirect URIs registered). |
-| 2026-12-29 | Polish (`claude/post-v2-polish`): profile timezone for exact test times, expanded A28 checks across Phase 7–8 pages, non-breaking `npm audit fix`.                       |
+| Date       | Change                                                                                                                                                                       |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-11-04 | Plan created; Phase 1 implemented (mock mode).                                                                                                                               |
+| 2026-11-05 | Phase 1 CI green. Phase 2 (M1) implemented and verified against a fake Google; live smoke test blocked on owner setup.                                                       |
+| 2026-11-05 | Phase 2 CI green. Phase 3 (M2) implemented against synthetic + fake Canvas; live Canvas blocked on institution developer key.                                                |
+| 2026-12-01 | Phase 4 (M3) implemented: approval engine, budgets, validated mock-AI artifacts; live AI blocked on an API key.                                                              |
+| 2026-12-12 | Plan v2 (single owner). Phases 5–6 implemented. Phase 7: course modes and source lists; mock AI only.                                                                        |
+| 2026-12-12 | Phase 8: test prep — confirmed tests, cited study packs, practice quiz, deterministic schedule; mock AI only.                                                                |
+| 2026-12-13 | All phases merged; CI green on `main` (8506fd9). Canvas smoke checklist added. Owner smoke tests (Google, Canvas) still open.                                                |
+| 2026-12-13 | PR #12: new users start with the browser's timezone (migration drops the `"UTC"` default); deterministic timezone list.                                                      |
+| 2026-12-15 | Follow-ups: CSP script nonce, rendered Markdown, AI price recheck, e2e isolation from a live `.env.local`, docs; owner setup checked locally (redirect URIs registered).     |
+| 2026-12-29 | Polish (`claude/post-v2-polish`): profile timezone for exact test times, expanded A28 checks across Phase 7–8 pages, non-breaking `npm audit fix`, Claude 5.6 pricing added. |
 
 ## Polish on branch `claude/post-v2-polish` (2026-12-29)
 
@@ -636,20 +636,25 @@ owner-gate status:
 - [x] **Non-breaking `npm audit fix`:** updated `package-lock.json` (`cross-spawn`, `domutils`,
       `vite`); 0 critical advisories remain, and the remaining 11 `prisma` / `@typescript-eslint`
       CLI/dev advisories are recorded in [`STACK.md`](STACK.md).
+- [x] **Live AI pricing & local configuration:** added `claude-sonnet-5-6` ($2 / $10 per MTok) and
+      `claude-opus-5-6` ($4 / $20 per MTok) to `packages/ai/src/pricing.ts` after checking
+      Anthropic's live pricing and `/v1/models` on 2026-12-29; owner configured
+      `ANTHROPIC_API_KEY`, `AI_MODEL=claude-sonnet-5-6`, and `AI_DAILY_LIMIT_USD=2.00` in
+      `.env.local` (`npm run doctor` → Ready).
 - [ ] **Owner:** local worker synced Canvas (`courses: 14`, `assignmentsFetched: 124`,
       `coursePages: 18`, `calendarItems: 98`), while Google Tasks requires reconnect
       (`invalid_grant` after Testing-mode expiry). Browser smoke tests
       ([`GOOGLE_SMOKE_TEST.md`](GOOGLE_SMOKE_TEST.md),
       [`CANVAS_SMOKE_TEST.md`](CANVAS_SMOKE_TEST.md)), course modes, weekly availability, and
-      live AI key setup remain owner actions.
+      approving a live AI request remain owner actions.
 
 ### Verification log (2026-12-29, macOS, Docker PostgreSQL 16)
 
-| Check                                                          | Result                                                            |
-| -------------------------------------------------------------- | ----------------------------------------------------------------- |
-| `npm run lint` / `type-check` / Prettier on all modified files | pass                                                              |
-| `npm test` (unit)                                              | 162 passed (+1 timezone input round-trip / DST / validation test) |
-| `npm run test:integration`                                     | 127 passed                                                        |
-| `npm run test:e2e` (mock mode, local Chrome)                   | 28 passed (+1 cross-timezone test-time spec, expanded A28 specs)  |
-| `npm run build`                                                | pass                                                              |
-| Real Google / Claude call                                      | **not run** — Google needs reconnect; no Anthropic API key        |
+| Check                                                          | Result                                                                |
+| -------------------------------------------------------------- | --------------------------------------------------------------------- |
+| `npm run lint` / `type-check` / Prettier on all modified files | pass                                                                  |
+| `npm test` (unit)                                              | 162 passed (+1 timezone input round-trip / DST / validation test)     |
+| `npm run test:integration`                                     | 127 passed                                                            |
+| `npm run test:e2e` (mock mode, local Chrome)                   | 28 passed (+1 cross-timezone test-time spec, expanded A28 specs)      |
+| `npm run build`                                                | pass                                                                  |
+| Real Google / Claude call                                      | **not run** — Google needs reconnect; live AI requires owner approval |
