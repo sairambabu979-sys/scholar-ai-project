@@ -105,7 +105,7 @@ void main() {
   float roughness = mix(0.78, 0.28, v_tone) * (0.85 + grain * 0.3);
   float shininess = mix(18.0, 90.0, 1.0 - roughness);
 
-  vec3 gold = vec3(0.83, 0.63, 0.12);
+  vec3 gold = vec3(0.976, 0.659, 0.075); // --brand-gold
   vec3 ink = vec3(0.14, 0.14, 0.13);
   vec3 albedo = mix(ink, gold, v_tone);
   albedo *= 0.85 + grain * 0.25;
