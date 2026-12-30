@@ -17,6 +17,7 @@ export function ConnectButton(props: {
   returnTo: "/onboarding" | "/settings";
   label: string;
   syncedMessage: string;
+  secondary?: boolean;
 }) {
   const router = useRouter();
   const [status, setStatus] = useState<string | null>(null);
@@ -54,7 +55,12 @@ export function ConnectButton(props: {
 
   return (
     <div className="row">
-      <button type="button" onClick={connect} disabled={busy}>
+      <button
+        type="button"
+        className={props.secondary ? "secondary" : undefined}
+        onClick={connect}
+        disabled={busy}
+      >
         {props.label}
       </button>
       {status ? (

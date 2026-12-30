@@ -12,6 +12,7 @@ export function ConfirmLinkButton(props: {
   reasons: string[];
   expectedTaskVersion: string;
   label: string;
+  primary: boolean;
 }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
@@ -20,6 +21,7 @@ export function ConfirmLinkButton(props: {
     <span className="row">
       <button
         type="button"
+        className={props.primary ? undefined : "secondary"}
         disabled={busy}
         onClick={async () => {
           setBusy(true);

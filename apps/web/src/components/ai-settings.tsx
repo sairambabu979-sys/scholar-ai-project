@@ -34,11 +34,11 @@ export function AiSettings(props: {
   }
 
   return (
-    <div className="stack small" data-testid="ai-settings">
+    <div className="stack" data-testid="ai-settings">
       <p data-testid="ai-consent-status">
         AI data-use permission: <strong>{props.consent ? "allowed" : "not allowed"}</strong>
       </p>
-      <ul>
+      <ul className="small muted">
         {props.notice.map((n) => (
           <li key={n}>{n}</li>
         ))}
@@ -61,6 +61,7 @@ export function AiSettings(props: {
         ) : (
           <button
             type="button"
+            className="secondary"
             disabled={!hydrated}
             onClick={() => save({ aiDataUseConsent: true }, "Permission saved.")}
           >
@@ -68,12 +69,21 @@ export function AiSettings(props: {
           </button>
         )}
       </div>
-      <p>
-        Spent in the last 24 hours: ${props.spentUsd.toFixed(4)} · remaining: $
-        {props.remainingUsd.toFixed(4)} · deployment limit: ${props.deploymentLimitUsd.toFixed(2)}
-      </p>
+      <dl className="facts entry">
+        <div>
+          <dt>Spent in the last 24 hours</dt>
+          <dd>${props.spentUsd.toFixed(4)}</dd>
+        </div>
+        <div>
+          <dt>Remaining</dt>
+          <dd>${props.remainingUsd.toFixed(4)}</dd>
+        </div>
+        <div>
+          <dt>Deployment limit</dt>
+          <dd>${props.deploymentLimitUsd.toFixed(2)}</dd>
+        </div>
+      </dl>
       <form
-        className="row"
         onSubmit={(e) => {
           e.preventDefault();
           void save(
@@ -82,20 +92,20 @@ export function AiSettings(props: {
           );
         }}
       >
-        <label htmlFor="ai-limit" style={{ marginBottom: 0 }}>
-          Your own 24-hour limit (USD, blank = deployment limit)
-        </label>
-        <input
-          id="ai-limit"
-          inputMode="decimal"
-          pattern="^\d{0,4}(\.\d{0,2})?$"
-          value={limit}
-          onChange={(e) => setLimit(e.target.value)}
-          style={{ width: 100 }}
-        />
-        <button type="submit" className="secondary" disabled={!hydrated}>
-          Save limit
-        </button>
+        <label htmlFor="ai-limit">Your own 24-hour limit (USD, blank = deployment limit)</label>
+        <div className="row">
+          <input
+            id="ai-limit"
+            inputMode="decimal"
+            pattern="^\d{0,4}(\.\d{0,2})?$"
+            value={limit}
+            onChange={(e) => setLimit(e.target.value)}
+            style={{ width: 120 }}
+          />
+          <button type="submit" className="secondary" disabled={!hydrated}>
+            Save limit
+          </button>
+        </div>
       </form>
       {status ? <p role="status">{status}</p> : null}
     </div>

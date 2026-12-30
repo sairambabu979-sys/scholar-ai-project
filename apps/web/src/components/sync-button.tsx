@@ -29,7 +29,7 @@ export function SyncButton({ integrationId }: { integrationId: string }) {
 
   return (
     <span className="row">
-      <button type="button" onClick={sync} disabled={busy}>
+      <button type="button" className="secondary" onClick={sync} disabled={busy}>
         Sync now
       </button>
       {status ? (

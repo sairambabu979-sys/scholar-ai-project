@@ -25,6 +25,8 @@ export default async function StudyPlanPage(props: { params: Promise<{ id: strin
   const tz = profile?.timezone ?? "UTC";
   const plan = await getStudyPlanView(db(), user.id, id);
   if (!plan) notFound();
+  const now = new Date();
+  const next = plan.schedule.sessions.find((s) => new Date(s.endsAt) > now);
   const sourceTitle = new Map(plan.sources.map((s) => [s.snapshotId, s.title]));
   const Cites = ({
     refs,
@@ -42,99 +44,125 @@ export default async function StudyPlanPage(props: { params: Promise<{ id: strin
     ) : null;
   return (
     <>
-      <p className="small">
-        <Link href={`/study/tests/${plan.testId}`}>← {plan.testTitle}</Link>
-      </p>
-      <h1 data-testid="plan-title">
-        {plan.title} {plan.simulated ? <span className="badge mock">mock output</span> : null}
-      </h1>
-      <p className="small muted">
-        Version {plan.version} ·{" "}
-        {plan.simulated ? "mock provider (no model was called)" : plan.model}
-        {" · "}generated {formatInstant(new Date(plan.createdAt), tz)}
-      </p>
-
-      <section className="card stack" aria-labelledby="schedule-heading" data-testid="schedule">
-        <h2 id="schedule-heading">Schedule</h2>
-        <p data-testid="schedule-status">
-          <strong>{STATUS_TEXT[plan.schedule.status]}</strong>
-          {plan.schedule.note ? ` — ${plan.schedule.note}` : ""}
-        </p>
-        {plan.schedule.limit ? (
-          <p className="small muted">
-            No session reaches {formatInstant(new Date(plan.schedule.limit), tz)} (the test).
-          </p>
-        ) : null}
-        {plan.schedule.sessions.length ? (
-          <ol data-testid="sessions">
-            {plan.schedule.sessions.map((s) => (
-              <li key={s.startsAt}>
-                {formatInstant(new Date(s.startsAt), tz)}–
-                {formatInstant(new Date(s.endsAt), tz).split(", ").pop()} · {s.focus}
-              </li>
-            ))}
-          </ol>
-        ) : null}
-        <RescheduleButton planId={plan.id} />
+      <section className="hero hero-full-bleed" aria-label="Study pack overview">
+        <div className="hero-inner">
+          <div className="hero-copy">
+            <p className="small hero-back">
+              <Link href={`/study/tests/${plan.testId}`}>← {plan.testTitle}</Link>
+            </p>
+            <h1 data-testid="plan-title">
+              {plan.title} {plan.simulated ? <span className="badge mock">mock output</span> : null}
+            </h1>
+            <p className="hero-subhead">
+              Version {plan.version} ·{" "}
+              {plan.simulated ? "mock provider (no model was called)" : plan.model}
+              {" · "}generated {formatInstant(new Date(plan.createdAt), tz)}
+            </p>
+          </div>
+        </div>
       </section>
 
-      <section className="card stack" aria-labelledby="explain-heading">
-        <h2 id="explain-heading">Concepts</h2>
-        {plan.explanations.map((e) => (
-          <article key={e.id} className="stack" data-testid="explanation">
-            <h3>{e.topic}</h3>
-            <div className="markdown">
-              <Markdown text={e.contentMarkdown} />
-            </div>
-            {e.generatedExamples.length ? (
-              <div className="small">
-                <strong>Generated examples (not from your course material)</strong>
-                <ul>
-                  {e.generatedExamples.map((x, i) => (
-                    <li key={i}>{x}</li>
-                  ))}
-                </ul>
-              </div>
+      <div className="split">
+        {/* First in the document so a phone still opens on the schedule. */}
+        <div className="side">
+          <section
+            className="card card-quiet stack"
+            aria-labelledby="schedule-heading"
+            data-testid="schedule"
+          >
+            <h2 id="schedule-heading">Schedule</h2>
+            <p className="small" data-testid="schedule-status">
+              <strong>{STATUS_TEXT[plan.schedule.status]}</strong>
+              {plan.schedule.note ? ` — ${plan.schedule.note}` : ""}
+            </p>
+            {plan.schedule.limit ? (
+              <p className="small muted">
+                No session reaches {formatInstant(new Date(plan.schedule.limit), tz)} (the test).
+              </p>
             ) : null}
-            <Cites refs={e.sourceRefs} />
-          </article>
-        ))}
-      </section>
-
-      <section className="card stack" aria-labelledby="cards-heading" data-testid="flashcards">
-        <h2 id="cards-heading">Flashcards ({plan.flashcards.length})</h2>
-        {plan.flashcards.map((f) => (
-          <details key={f.id}>
-            <summary>{f.front}</summary>
-            <p>{f.back}</p>
-            <Cites refs={f.sourceRefs} />
-          </details>
-        ))}
-      </section>
-
-      <section className="card stack" aria-labelledby="quiz-heading">
-        <h2 id="quiz-heading">Practice quiz</h2>
-        <p className="small muted" data-testid="progress">
-          Practice only — not the real test. Answered {plan.progress.answered} of{" "}
-          {plan.questions.length}, {plan.progress.correct} right
-          {plan.progress.missedTopics.length
-            ? ` · to review: ${plan.progress.missedTopics.join(", ")}`
-            : ""}
-          . Your answers stay on this computer.
-        </p>
-        <PracticeQuiz planId={plan.id} questions={plan.questions} />
-      </section>
-
-      {plan.limitations.length ? (
-        <section className="card small">
-          <h2>Limitations</h2>
-          <ul>
-            {plan.limitations.map((l) => (
-              <li key={l}>{l}</li>
+            {plan.schedule.sessions.length ? (
+              <ol className="task-list sessions" data-testid="sessions">
+                {plan.schedule.sessions.map((s) => (
+                  <li key={s.startsAt} aria-current={s === next ? "step" : undefined}>
+                    <strong>
+                      {formatInstant(new Date(s.startsAt), tz)}–
+                      {formatInstant(new Date(s.endsAt), tz).split(", ").pop()}
+                    </strong>{" "}
+                    {s.focus} {s === next ? <span className="badge">next</span> : null}
+                  </li>
+                ))}
+              </ol>
+            ) : null}
+            <RescheduleButton planId={plan.id} />
+          </section>
+        </div>
+        <div>
+          <section className="card stack" aria-labelledby="explain-heading">
+            <h2 id="explain-heading">Concepts</h2>
+            {plan.explanations.map((e) => (
+              <article key={e.id} className="entry stack" data-testid="explanation">
+                <h3>{e.topic}</h3>
+                <div className="markdown">
+                  <Markdown text={e.contentMarkdown} />
+                </div>
+                {e.generatedExamples.length ? (
+                  <div className="small">
+                    <strong>Generated examples (not from your course material)</strong>
+                    <ul>
+                      {e.generatedExamples.map((x, i) => (
+                        <li key={i}>{x}</li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
+                <Cites refs={e.sourceRefs} />
+              </article>
             ))}
-          </ul>
-        </section>
-      ) : null}
+          </section>
+
+          <section className="card stack" aria-labelledby="cards-heading" data-testid="flashcards">
+            <h2 id="cards-heading">
+              Flashcards <span className="count">{plan.flashcards.length}</span>
+            </h2>
+            <div className="task-list">
+              {plan.flashcards.map((f) => (
+                <details key={f.id}>
+                  <summary>{f.front}</summary>
+                  <p>{f.back}</p>
+                  <Cites refs={f.sourceRefs} />
+                </details>
+              ))}
+            </div>
+          </section>
+
+          <section className="card stack" aria-labelledby="quiz-heading">
+            <h2 id="quiz-heading">Practice quiz</h2>
+            <p className="small muted" data-testid="progress">
+              Practice only — not the real test.{" "}
+              <strong>
+                Answered {plan.progress.answered} of {plan.questions.length},{" "}
+                {plan.progress.correct} right
+              </strong>
+              {plan.progress.missedTopics.length
+                ? ` · to review: ${plan.progress.missedTopics.join(", ")}`
+                : ""}
+              . Your answers stay on this computer.
+            </p>
+            <PracticeQuiz planId={plan.id} questions={plan.questions} />
+          </section>
+
+          {plan.limitations.length ? (
+            <section className="card card-quiet small">
+              <h2>Limitations</h2>
+              <ul>
+                {plan.limitations.map((l) => (
+                  <li key={l}>{l}</li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+        </div>
+      </div>
     </>
   );
 }

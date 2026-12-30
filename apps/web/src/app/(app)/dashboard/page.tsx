@@ -13,7 +13,8 @@ import { loadAccountState } from "@/lib/account-state";
 import { db } from "@/lib/db";
 import { SyncButton } from "@/components/sync-button";
 import { SyncStatus } from "@/components/sync-status";
-import { TaskItem, type DashboardTask } from "@/components/task-item";
+import { type DashboardTask } from "@/components/task-item";
+import { DashboardBuckets } from "@/components/dashboard-buckets";
 
 export const dynamic = "force-dynamic";
 
@@ -49,63 +50,65 @@ export default async function DashboardPage() {
   const groups = groupByBucket(tasks, today);
   const g = state.activeGoogle;
 
+  const overdueCount = groups.overdue.length;
+  const todayCount = groups.today.length;
+  const upcomingCount = groups.upcoming.length;
+
   return (
     <>
-      <h1>Dashboard</h1>
-      <p className="muted" data-testid="today-line">
-        Today is {formatDateOnly(today)} in {tz}.
-      </p>
-      <section className="card" aria-labelledby="sync-heading">
-        <h2 id="sync-heading">Task sync</h2>
-        {g ? (
-          <div className="stack">
-            <SyncStatus
-              timezone={tz}
-              mode={g.mode}
-              status={g.status}
-              freshness={g.freshness}
-              lastAttemptAt={g.lastAttemptAt}
-              lastSuccessAt={g.lastSuccessAt}
-              lastErrorCode={g.lastErrorCode}
-              activeJobStatus={g.activeJob?.status ?? null}
-            />
-            {g.status === "active" ? <SyncButton integrationId={g.id} /> : null}
-            {g.taskLists.every((l) => !l.selected) ? (
-              <p className="notice">
-                No task lists selected. <Link href="/onboarding">Choose lists</Link> to import
-                tasks.
-              </p>
-            ) : null}
+      <section className="hero hero-full-bleed" aria-label="Dashboard overview">
+        <div className="hero-inner">
+          <div className="hero-copy">
+            <h1>Dashboard</h1>
+            <p className="hero-subhead">
+              {overdueCount > 0 ? (
+                <>
+                  <strong className="hero-overdue">{overdueCount} overdue</strong> ·{" "}
+                </>
+              ) : null}
+              <strong>{todayCount} due today</strong> · {upcomingCount} next 7 days
+            </p>
           </div>
-        ) : (
-          <p>
-            Google Tasks is not connected. <Link href="/onboarding">Set it up</Link>.
+          <p className="hero-fact" data-testid="today-line">
+            <span className="hero-fact-label">Today</span>
+            <strong>{formatDateOnly(today)}</strong>
+            <span>Timezone: {tz}</span>
           </p>
-        )}
+        </div>
       </section>
-      <div className="grid">
-        {SECTIONS.map((s) => (
-          <section
-            key={s.key}
-            className="card"
-            aria-labelledby={`h-${s.key}`}
-            data-testid={`bucket-${s.key}`}
-          >
-            <h2 id={`h-${s.key}`}>
-              {s.title} <span className="badge">{groups[s.key].length}</span>
-            </h2>
-            {groups[s.key].length === 0 ? (
-              <p className="muted small">{s.empty}</p>
-            ) : (
-              <ul className="task-list">
-                {groups[s.key].map((t) => (
-                  <TaskItem key={t.id} task={t} today={today} timeZone={tz} />
-                ))}
-              </ul>
-            )}
-          </section>
-        ))}
-      </div>
+      <DashboardBuckets sections={SECTIONS} groups={groups} today={today} timeZone={tz}>
+        <section className="sync-strip" aria-labelledby="sync-heading">
+          <h2 id="sync-heading">Task sync</h2>
+          {g ? (
+            <>
+              <SyncStatus
+                timezone={tz}
+                mode={g.mode}
+                status={g.status}
+                freshness={g.freshness}
+                lastAttemptAt={g.lastAttemptAt}
+                lastSuccessAt={g.lastSuccessAt}
+                lastErrorCode={g.lastErrorCode}
+                activeJobStatus={g.activeJob?.status ?? null}
+              />
+              {g.status === "active" ? <SyncButton integrationId={g.id} /> : null}
+              {g.taskLists.every((l) => !l.selected) ? (
+                <p className="notice">
+                  No task lists selected. <Link href="/onboarding">Choose lists</Link> to import
+                  tasks.
+                </p>
+              ) : null}
+            </>
+          ) : (
+            <>
+              <p>Google Tasks is not connected.</p>
+              <Link className="button" href="/onboarding">
+                Set it up
+              </Link>
+            </>
+          )}
+        </section>
+      </DashboardBuckets>
       <p className="small muted">
         Open a task to link its Canvas assignment or add details by hand. Assignment help and study
         tools arrive in later phases. Nothing is sent to an AI provider in this build, and Scholar

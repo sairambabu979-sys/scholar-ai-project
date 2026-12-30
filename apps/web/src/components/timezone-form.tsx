@@ -34,30 +34,34 @@ export function TimezoneForm({ current, zones }: { current: string; zones: reado
   }
 
   return (
-    <form onSubmit={save} className="row">
-      <div className="field">
+    <form onSubmit={save} className="stack">
+      <div>
         <label htmlFor="timezone">Timezone</label>
-        <select id="timezone" value={value} onChange={(e) => setValue(e.target.value)}>
-          {(zones.includes(value) ? zones : [value, ...zones]).map((z) => (
-            <option key={z} value={z}>
-              {z}
-            </option>
-          ))}
-        </select>
-        {detected && detected !== value ? (
-          <p className="small muted">
-            Your device reports {detected}.{" "}
-            <button type="button" className="secondary" onClick={() => setValue(detected)}>
-              Use it
-            </button>
-          </p>
-        ) : null}
+        <div className="row">
+          <select id="timezone" value={value} onChange={(e) => setValue(e.target.value)}>
+            {(zones.includes(value) ? zones : [value, ...zones]).map((z) => (
+              <option key={z} value={z}>
+                {z}
+              </option>
+            ))}
+          </select>
+          <button type="submit" className={value === current ? "secondary" : undefined}>
+            Save timezone
+          </button>
+          {status ? (
+            <span role="status" className="small">
+              {status}
+            </span>
+          ) : null}
+        </div>
       </div>
-      <button type="submit">Save timezone</button>
-      {status ? (
-        <span role="status" className="small">
-          {status}
-        </span>
+      {detected && detected !== value ? (
+        <p className="row small muted">
+          Your device reports {detected}.{" "}
+          <button type="button" className="secondary" onClick={() => setValue(detected)}>
+            Use it
+          </button>
+        </p>
       ) : null}
     </form>
   );

@@ -62,7 +62,7 @@ export function GoogleTasksConnection(props: {
         lastErrorCode={g.lastErrorCode}
         activeJobStatus={g.activeJob?.status ?? null}
       />
-      <p className="small">
+      <p className="small muted">
         Granted capability:{" "}
         <strong>
           {g.mode === "mock" ? "read synthetic fixtures (mock)" : "read-only task access"}
@@ -77,7 +77,11 @@ export function GoogleTasksConnection(props: {
       ) : g.status === "active" ? (
         <p className="muted small">Waiting for the first sync to discover your lists…</p>
       ) : null}
-      {props.showDisconnect ? <DisconnectButton integrationId={g.id} /> : null}
+      {props.showDisconnect ? (
+        <div className="entry">
+          <DisconnectButton integrationId={g.id} />
+        </div>
+      ) : null}
     </div>
   );
 }

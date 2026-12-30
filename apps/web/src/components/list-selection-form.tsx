@@ -44,10 +44,12 @@ export function ListSelectionForm(props: {
 
   return (
     <form onSubmit={save}>
-      <fieldset style={{ border: "none", padding: 0, margin: 0 }}>
-        <legend className="small muted">
-          Only selected lists are imported. Google grants access to all lists; this restriction is
-          applied by Scholar AI.
+      <fieldset>
+        <legend>
+          <span className="muted">
+            Only selected lists are imported. Google grants access to all lists; this restriction is
+            applied by Scholar AI.
+          </span>
         </legend>
         {props.lists.map((l) => (
           <label key={l.id} className="checkbox">
@@ -67,8 +69,12 @@ export function ListSelectionForm(props: {
           </label>
         ))}
       </fieldset>
-      <div className="row" style={{ marginTop: 12 }}>
-        <button type="submit" disabled={busy}>
+      <div className="row" style={{ marginTop: 16 }}>
+        <button
+          type="submit"
+          className={props.lists.some((l) => l.selected) ? "secondary" : undefined}
+          disabled={busy}
+        >
           Save list selection
         </button>
         {status ? (
