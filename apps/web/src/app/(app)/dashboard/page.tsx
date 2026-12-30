@@ -110,9 +110,9 @@ export default async function DashboardPage() {
         </section>
       </DashboardBuckets>
       <p className="small muted">
-        Open a task to link its Canvas assignment or add details by hand. Assignment help and study
-        tools arrive in later phases. Nothing is sent to an AI provider in this build, and Scholar
-        AI never changes your Google Tasks or submits Canvas work.
+        Open a task to link its Canvas assignment, add details by hand or ask for AI help. Study
+        packs are under Test prep. Nothing is sent to an AI provider until you approve a specific
+        request, and Scholar AI never changes your Google Tasks or submits Canvas work.
       </p>
     </>
   );

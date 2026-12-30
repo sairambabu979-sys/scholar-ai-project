@@ -61,20 +61,12 @@ export default async function OnboardingPage(props: {
             <h2 id="autonomy-heading">What Scholar AI may do on its own</h2>
             <ul className="small muted">
               <li>
-                Read your selected task lists in the background (every ~15 minutes, or when you
-                press Sync).
+                Read your selected task lists, and Canvas if you connect it, in the background
+                (every ~15 minutes, or when you press Sync).
               </li>
+              <li>Nothing is sent to an AI provider until you approve a specific request.</li>
               <li>
-                AI assistance and any change to Google Tasks always need your explicit, per-action
-                approval.
-              </li>
-              <li>
-                Scholar AI never submits Canvas work, takes quizzes, or marks tasks complete by
-                itself.
-              </li>
-              <li>
-                No coursework is sent to an AI provider in this build; you will be asked first when
-                that feature exists.
+                Scholar AI never changes your Google Tasks, submits Canvas work or takes quizzes.
               </li>
             </ul>
           </section>
