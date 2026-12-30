@@ -21,8 +21,8 @@ export interface CourseModeRow {
 /** One row per course plus the "No course" mode; each change is saved on its own. */
 export function CourseModes(props: { courses: CourseModeRow[]; noCourseMode: string }) {
   return (
-    <div className="stack small" data-testid="course-modes">
-      <p className="muted">
+    <div className="stack" data-testid="course-modes">
+      <p className="small muted">
         Outline only (default): outlines, source lists from your course material and feedback on
         your own draft. Drafts on: also full drafts, shown only to you and never submitted. Off: no
         AI assignment help (test prep still works). An open quiz or test only ever gets a source
@@ -98,8 +98,8 @@ function ModeRow(props: {
   }
 
   return (
-    <form className="row" onSubmit={submit} data-testid={props.testId}>
-      <label htmlFor={selectId} style={{ flex: 1, minWidth: 200 }}>
+    <form className="mode-row" onSubmit={submit} data-testid={props.testId}>
+      <label htmlFor={selectId}>
         {props.label} {props.mock ? <span className="badge mock">mock</span> : null}
       </label>
       <select id={selectId} value={mode} onChange={(e) => setMode(e.target.value)}>

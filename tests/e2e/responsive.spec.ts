@@ -14,7 +14,8 @@ async function expectAccessiblePage(page: Page, path: string, heading?: string |
   const overflow = await page.evaluate(() => {
     // Real Canvas course and assignment names are far longer than the fixtures.
     for (const o of document.querySelectorAll("option")) o.label = "Long course name ".repeat(12);
-    return document.documentElement.scrollWidth - window.innerWidth;
+    // Not innerWidth: phone emulation zooms out to fit wide content, so innerWidth grows with it.
+    return document.documentElement.scrollWidth - screen.width;
   });
   expect(overflow, `horizontal overflow on ${path}`).toBeLessThanOrEqual(0);
 
@@ -69,6 +70,20 @@ test("all app pages fit phone width without horizontal overflow and label contro
   expect(withPlan).toBeTruthy();
   await expectAccessiblePage(page, `/study/tests/${withPlan!.id}`);
   await expectAccessiblePage(page, `/study/plans/${withPlan!.plans[0]!.id}`);
+  await expectAccessiblePage(page, "/no-such-page", "Page not found");
+});
+
+test("the hero reaches both edges of its column on a very wide screen", async ({ page }) => {
+  await page.setViewportSize({ width: 2560, height: 1440 });
+  for (const path of ["/dashboard", "/study", "/onboarding", "/settings", "/no-such-page"]) {
+    await page.goto(path);
+    const gap = await page.locator(".hero-full-bleed").evaluate((hero) => {
+      const column = (hero.closest(".app-main-column") ?? document.body).getBoundingClientRect();
+      const { left, right } = hero.getBoundingClientRect();
+      return left - column.left + (column.right - right);
+    });
+    expect(gap, `space beside the hero on ${path}`).toBeLessThan(1);
+  }
 });
 
 test("primary controls across dashboard, task help, study prep and settings have visible keyboard focus (A28)", async ({

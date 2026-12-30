@@ -37,7 +37,7 @@ export function CanvasConnection(props: {
           lastErrorCode={activeCanvas.lastErrorCode}
           activeJobStatus={activeCanvas.activeJob?.status ?? null}
         />
-        <p className="small">
+        <p className="small muted">
           Granted capability:{" "}
           <strong>
             {activeCanvas.mode === "mock"
@@ -65,7 +65,11 @@ export function CanvasConnection(props: {
             syncedMessage="Courses imported."
           />
         ) : null}
-        {props.showDisconnect ? <DisconnectButton integrationId={activeCanvas.id} /> : null}
+        {props.showDisconnect ? (
+          <div className="entry">
+            <DisconnectButton integrationId={activeCanvas.id} />
+          </div>
+        ) : null}
       </div>
     );
   }
@@ -87,6 +91,7 @@ export function CanvasConnection(props: {
             : "Connect Canvas (read-only)"
         }
         syncedMessage="Courses imported."
+        secondary
       />
     </div>
   );

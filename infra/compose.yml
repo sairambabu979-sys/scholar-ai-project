@@ -3,6 +3,7 @@ name: scholar-ai
 services:
   db:
     image: postgres:16-alpine
+    restart: unless-stopped # comes back by itself when Docker Desktop reopens
     environment:
       POSTGRES_USER: scholar
       POSTGRES_PASSWORD: local-development-only

@@ -62,6 +62,7 @@ export function ManualContextForm(props: {
           value={title}
           onChange={(ev) => setTitle(ev.target.value)}
           maxLength={300}
+          style={{ width: "100%" }}
           required
         />
       </div>
@@ -98,7 +99,9 @@ export function ManualContextForm(props: {
         />
       </div>
       <div className="row">
-        <button type="submit">{e ? "Save details" : "Add details"}</button>
+        <button type="submit" className="secondary">
+          {e ? "Save details" : "Add details"}
+        </button>
         {e ? (
           <button
             type="button"

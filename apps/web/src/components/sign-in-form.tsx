@@ -67,7 +67,7 @@ export function SignInForm(props: {
             Synthetic local accounts created by <code>npm run db:seed:demo</code>. Not available in
             live mode or production.
           </p>
-          <form onSubmit={demoSignIn}>
+          <form onSubmit={demoSignIn} className="stack">
             <div className="field">
               <label htmlFor="demo-email">Demo account</label>
               <select id="demo-email" value={email} onChange={(e) => setEmail(e.target.value)}>

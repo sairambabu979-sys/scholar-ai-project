@@ -14,16 +14,19 @@ export type DashboardTask = TaskView & {
   dueDate: DateOnly | null;
 };
 
-function dueLabel(deadline: EffectiveDeadline | null, today: DateOnly, tz: string): string {
-  if (!deadline) return "No due date";
+type Due = { tone: "late" | "today" | "later" | "none"; lead: string; when?: string };
+
+/** How urgent it is leads; the exact date follows. */
+function dueLabel(deadline: EffectiveDeadline | null, today: DateOnly, tz: string): Due {
+  if (!deadline) return { tone: "none", lead: "No due date" };
   const d = daysBetween(today, deadline.date);
   const when = deadline.instant
     ? formatInstant(deadline.instant, tz)
     : formatDateOnly(deadline.date);
-  if (d === 0) return `Due today (${when})`;
-  if (d === 1) return `Due tomorrow (${when})`;
-  if (d < 0) return `Overdue by ${-d} day${d === -1 ? "" : "s"} (${when})`;
-  return `Due ${when}`;
+  if (d === 0) return { tone: "today", lead: "Due today", when };
+  if (d === 1) return { tone: "later", lead: "Due tomorrow", when };
+  if (d < 0) return { tone: "late", lead: `Overdue by ${-d} day${d === -1 ? "" : "s"}`, when };
+  return { tone: "later", lead: `Due ${when}` };
 }
 
 /** Task text is untrusted provider content: rendered as escaped plain text only. */
@@ -37,20 +40,27 @@ export function TaskItem({
   timeZone: string;
 }) {
   const d = task.deadline;
+  const due: Due =
+    task.status === "completed"
+      ? { tone: "none", lead: "Completed" }
+      : dueLabel(d, today, timeZone);
   return (
-    <li data-testid="task-item" data-task-id={task.id}>
+    <li className="task-item" data-testid="task-item" data-task-id={task.id}>
       <div className="task-title">
         {task.parentExternalId ? <span className="badge">subtask</span> : null}{" "}
         <Link href={`/tasks/${task.id}`}>{task.title || "(untitled)"}</Link>
       </div>
-      <div className="small muted">
+      <div className="task-due" data-tone={due.tone}>
         <span data-testid="due-label">
-          {task.status === "completed" ? "Completed" : dueLabel(d, today, timeZone)}
+          <strong>{due.lead}</strong> {due.when}
         </span>
         {d && task.status !== "completed" && (task.link || task.manualContext) ? (
-          <span data-testid="due-source"> · from {DEADLINE_SOURCE_LABEL[d.source]}</span>
+          <span data-testid="due-source">
+            {due.when ? " · " : ""}from {DEADLINE_SOURCE_LABEL[d.source]}
+          </span>
         ) : null}
-        {" · "}
+      </div>
+      <div className="small muted">
         {task.list.title}
         {task.integration.mode === "mock" ? (
           <>
@@ -60,7 +70,7 @@ export function TaskItem({
         ) : null}
       </div>
       {task.link ? (
-        <div className="small" data-testid="linked-assignment">
+        <div className="small muted" data-testid="linked-assignment">
           <span className="badge">Canvas</span>{" "}
           {task.link.assignment.courseCode ?? task.link.assignment.courseName}:{" "}
           {task.link.assignment.title}
@@ -69,12 +79,12 @@ export function TaskItem({
           ) : null}
         </div>
       ) : task.manualContext ? (
-        <div className="small" data-testid="manual-context-badge">
+        <div className="small muted" data-testid="manual-context-badge">
           <span className="badge">Your details</span> {task.manualContext.title}
         </div>
       ) : null}
       {d && d.conflicts.length > 0 && task.status !== "completed" ? (
-        <div className="small muted" data-testid="due-conflict">
+        <div className="small warn" data-testid="due-conflict">
           {d.conflicts
             .map((c) => `${DEADLINE_SOURCE_LABEL[c.source]} says ${formatDateOnly(c.date)}`)
             .join("; ")}

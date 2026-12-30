@@ -91,6 +91,16 @@ export function AssistancePanel(props: {
 }) {
   const { view } = props;
   const inFlight = view.proposals.some((p) => p.status === "approved" || p.status === "executing");
+  const waiting = inFlight || view.proposals.some((p) => p.status === "pending");
+  const requests =
+    view.proposals.length > 0 ? (
+      <div className="entry stack" data-testid="proposals">
+        <h3>Requests</h3>
+        {view.proposals.slice(0, 5).map((p) => (
+          <ProposalCard key={p.id} proposal={p} consent={view.consent} />
+        ))}
+      </div>
+    ) : null;
   return (
     <section className="card stack" aria-labelledby="assist-heading" data-testid="assistance-panel">
       <AutoRefresh active={inFlight} />
@@ -123,23 +133,17 @@ export function AssistancePanel(props: {
       {!view.consent ? <ConsentForm notice={props.notice} /> : null}
       {view.ai.available ? <RequestForm taskId={props.taskId} view={view} /> : null}
 
-      {view.proposals.length > 0 ? (
-        <div className="stack" data-testid="proposals">
-          <h3>Requests</h3>
-          {view.proposals.slice(0, 5).map((p) => (
-            <ProposalCard key={p.id} proposal={p} consent={view.consent} />
-          ))}
-        </div>
-      ) : null}
-
+      {/* A request that needs you comes before saved results; finished ones come after. */}
+      {waiting ? requests : null}
       {view.artifacts.length > 0 ? (
-        <div className="stack" data-testid="artifacts">
+        <div className="entry stack" data-testid="artifacts">
           <h3>Saved results</h3>
           {view.artifacts.slice(0, 6).map((a) => (
             <ArtifactCard key={a.id} artifact={a} />
           ))}
         </div>
       ) : null}
+      {waiting ? null : requests}
     </section>
   );
 }
@@ -245,7 +249,12 @@ function ModeForm({ view }: { view: TaskAssistanceView }) {
   const scopeText =
     current.scope === "course" ? (current.courseName ?? "this course") : "tasks without a course";
   return (
-    <form onSubmit={save} className="stack" aria-label="Course AI mode" data-testid="mode-form">
+    <form
+      onSubmit={save}
+      className="entry stack"
+      aria-label="Course AI mode"
+      data-testid="mode-form"
+    >
       {view.context.restrictedAssessment ? (
         <p className="notice small" data-testid="restricted-notice">
           This is a quiz or test that is still open or upcoming. Whatever the mode, Scholar AI will
@@ -261,12 +270,12 @@ function ModeForm({ view }: { view: TaskAssistanceView }) {
             </option>
           ))}
         </select>
-        <span className="small muted">
-          Scholar AI cannot see the course&apos;s AI policy. Choosing &ldquo;drafts on&rdquo; is
-          your statement that the course allows it.
-          {current.scope === "no_course" ? " This mode applies to every unlinked task." : ""}
-        </span>
       </div>
+      <p className="small muted">
+        Scholar AI cannot see the course&apos;s AI policy. Choosing &ldquo;drafts on&rdquo; is your
+        statement that the course allows it.
+        {current.scope === "no_course" ? " This mode applies to every unlinked task." : ""}
+      </p>
       <div className="row">
         <span className="badge" data-testid="current-mode">
           Current: {view.context.modeLabel}
@@ -369,14 +378,16 @@ function RequestForm({ taskId, view }: { taskId: string; view: TaskAssistanceVie
   return (
     <form
       onSubmit={create}
-      className="stack"
+      className="entry stack"
       aria-label="Request AI help"
       data-testid="request-form"
     >
       <fieldset>
-        <legend className="small">
-          <strong>Request help</strong> (AI budget left, rolling 24 hours:{" "}
-          {usd(view.budget.remainingUsd)})
+        <legend>
+          <h3>Request help</h3>
+          <span className="muted">
+            AI budget left, rolling 24 hours: {usd(view.budget.remainingUsd)}
+          </span>
         </legend>
         {view.actions.map((a) => (
           <div key={a.action}>
@@ -392,7 +403,7 @@ function RequestForm({ taskId, view }: { taskId: string; view: TaskAssistanceVie
               {a.label}
             </label>
             {!a.allowed && a.message ? (
-              <p className="small muted" data-testid={`action-blocked-${a.action}`}>
+              <p className="small muted blocked" data-testid={`action-blocked-${a.action}`}>
                 {a.message}
               </p>
             ) : null}
@@ -438,7 +449,11 @@ function RequestForm({ taskId, view }: { taskId: string; view: TaskAssistanceVie
         </div>
       ) : null}
       <div className="row">
-        <button type="submit" disabled={!hydrated || busy || firstAllowed === null}>
+        <button
+          type="submit"
+          className={view.proposals.some((p) => p.status === "pending") ? "secondary" : undefined}
+          disabled={!hydrated || busy || firstAllowed === null}
+        >
           Prepare request
         </button>
         <span className="small muted">Preparing a request does not contact the AI provider.</span>
@@ -500,14 +515,14 @@ export function ProposalCard({
 
   const open = p.status === "pending";
   return (
-    <article className="card stack" data-testid="proposal" data-status={p.status}>
+    <article className="entry stack" data-testid="proposal" data-status={p.status}>
       <div className="row">
-        <strong>{p.actionLabel}</strong>
-        <span className="badge">revision {p.revision}</span>
-        <span className="badge" data-testid="proposal-status">
+        <h4>{p.actionLabel}</h4>
+        <span className="badge status" data-testid="proposal-status">
           {STATUS_TEXT[p.status] ?? p.status}
         </span>
         {p.simulated ? <span className="badge mock">mock AI</span> : null}
+        <span className="small muted">revision {p.revision}</span>
       </div>
       {p.statusReason && !open && p.status !== "succeeded" ? (
         <p className="small muted">Reason: {reasonText(p.statusReason)}</p>
@@ -517,43 +532,66 @@ export function ProposalCard({
           <p>
             <strong>Exactly what you are approving</strong>
           </p>
-          <ul>
-            <li>
-              Help: {p.actionLabel} ({p.parameters.length}
-              {p.parameters.focus ? `, focus: ${p.parameters.focus}` : ""})
-            </li>
+          <dl className="facts">
+            <div>
+              <dt>Help</dt>
+              <dd>
+                {p.actionLabel} ({p.parameters.length}
+                {p.parameters.focus ? `, focus: ${p.parameters.focus}` : ""})
+              </dd>
+            </div>
             {p.policy ? (
               <>
-                <li data-testid="approval-mode">
-                  Course mode: {p.policy.modeLabel} ·{" "}
-                  {p.policy.scope === "course" ? (p.policy.courseName ?? "course") : "No course"}
-                </li>
-                <li data-testid="approval-constraint">Rule applied: {p.policy.constraintLabel}</li>
+                <div data-testid="approval-mode">
+                  <dt>Course mode</dt>
+                  <dd>
+                    {p.policy.modeLabel} ·{" "}
+                    {p.policy.scope === "course" ? (p.policy.courseName ?? "course") : "No course"}
+                  </dd>
+                </div>
+                <div data-testid="approval-constraint">
+                  <dt>Rule applied</dt>
+                  <dd>{p.policy.constraintLabel}</dd>
+                </div>
               </>
             ) : null}
             {p.test ? (
               <>
-                <li data-testid="approval-test">
-                  Test: {p.test.title}
-                  {p.test.courseName ? ` · ${p.test.courseName}` : ""}
-                  {p.test.topics.length ? ` · topics: ${p.test.topics.join(", ")}` : ""}
-                </li>
-                <li data-testid="approval-constraint">
-                  Rule applied: study material and new practice questions only — never answers to
-                  the real test. The schedule is computed by Scholar AI, not the AI model.
-                </li>
+                <div data-testid="approval-test">
+                  <dt>Test</dt>
+                  <dd>
+                    {p.test.title}
+                    {p.test.courseName ? ` · ${p.test.courseName}` : ""}
+                    {p.test.topics.length ? ` · topics: ${p.test.topics.join(", ")}` : ""}
+                  </dd>
+                </div>
+                <div data-testid="approval-constraint">
+                  <dt>Rule applied</dt>
+                  <dd>
+                    study material and new practice questions only — never answers to the real test.
+                    The schedule is computed by Scholar AI, not the AI model.
+                  </dd>
+                </div>
               </>
             ) : null}
-            <li>
-              AI:{" "}
-              {p.simulated ? "mock provider (no model is called)" : `${p.provider} · ${p.model}`}
-            </li>
-            <li data-testid="approval-cost">
-              Cost ceiling: {usd(p.costCeilingUsd)}
-              {p.simulated ? " (simulated)" : ""}
-            </li>
-            <li>Decide by: {new Date(p.expiresAt).toLocaleString()}</li>
-          </ul>
+            <div>
+              <dt>AI</dt>
+              <dd>
+                {p.simulated ? "mock provider (no model is called)" : `${p.provider} · ${p.model}`}
+              </dd>
+            </div>
+            <div data-testid="approval-cost">
+              <dt>Cost ceiling</dt>
+              <dd>
+                <strong>{usd(p.costCeilingUsd)}</strong>
+                {p.simulated ? " (simulated)" : ""}
+              </dd>
+            </div>
+            <div>
+              <dt>Decide by</dt>
+              <dd>{new Date(p.expiresAt).toLocaleString()}</dd>
+            </div>
+          </dl>
           <div>
             <strong>Material that will be sent ({p.sources.length})</strong>
             <ul data-testid="approval-sources">
@@ -645,9 +683,9 @@ function ArtifactCard({ artifact: a }: { artifact: ArtifactView }) {
   }
 
   return (
-    <article className="card stack" data-testid="artifact">
+    <article className="entry stack" data-testid="artifact">
       <div className="row">
-        <strong>{a.title}</strong>
+        <h4>{a.title}</h4>
         <span className="badge">
           {a.kind} v{a.version}
         </span>
@@ -663,15 +701,17 @@ function ArtifactCard({ artifact: a }: { artifact: ArtifactView }) {
       </p>
       {editing ? (
         <div className="stack">
-          <label htmlFor={`edit-${a.id}`}>Edit (saves a new version; no AI involved)</label>
-          <textarea
-            id={`edit-${a.id}`}
-            value={content}
-            onChange={(e) => setContent(e.target.value)}
-            rows={12}
-            style={{ width: "100%" }}
-            maxLength={40_000}
-          />
+          <div className="field">
+            <label htmlFor={`edit-${a.id}`}>Edit (saves a new version; no AI involved)</label>
+            <textarea
+              id={`edit-${a.id}`}
+              value={content}
+              onChange={(e) => setContent(e.target.value)}
+              rows={12}
+              style={{ width: "100%" }}
+              maxLength={40_000}
+            />
+          </div>
           <div className="row">
             <button
               type="button"

@@ -52,16 +52,32 @@ export function SyncStatus(props: {
   const fmt = (d: Date | null) => (d ? formatInstant(d, props.timezone) : "never");
   const warn =
     props.freshness === "stale" || props.freshness === "failing" || props.status !== "active";
+  const state =
+    props.status === "needs_reconnect"
+      ? `Reconnect required — ${props.provider === "canvas" ? "Canvas" : "Google"} rejected the stored permission.`
+      : FRESHNESS_TEXT[props.freshness];
   const help =
     props.lastErrorCode && (props.freshness === "failing" || props.status !== "active")
       ? ERROR_HELP[props.lastErrorCode]
       : undefined;
   return (
     <div
-      className="stack small"
+      className="stack small sync-status"
       data-testid={props.provider === "canvas" ? "sync-status-canvas" : "sync-status"}
     >
+      {warn ? (
+        <p className="notice" role="alert">
+          {state}
+          {props.lastErrorCode && props.freshness === "failing"
+            ? ` (code: ${props.lastErrorCode})`
+            : ""}
+        </p>
+      ) : null}
+      {help ? <p>{help}</p> : null}
       <div className="row">
+        {warn ? null : (
+          <strong className={props.freshness === "fresh" ? "ok" : undefined}>{state}</strong>
+        )}
         <span className="badge">
           {props.provider === "canvas"
             ? props.mode === "mock"
@@ -74,15 +90,6 @@ export function SyncStatus(props: {
         <span className="badge">{props.status}</span>
         {props.activeJobStatus ? <span className="badge">sync {props.activeJobStatus}</span> : null}
       </div>
-      <p className={warn ? "notice" : "muted"} role={warn ? "alert" : undefined}>
-        {props.status === "needs_reconnect"
-          ? `Reconnect required — ${props.provider === "canvas" ? "Canvas" : "Google"} rejected the stored permission.`
-          : FRESHNESS_TEXT[props.freshness]}
-        {props.lastErrorCode && props.freshness === "failing"
-          ? ` (code: ${props.lastErrorCode})`
-          : ""}
-      </p>
-      {help ? <p className="small">{help}</p> : null}
       <p className="muted">
         Last successful sync: {fmt(props.lastSuccessAt)} · Last attempt: {fmt(props.lastAttemptAt)}
       </p>

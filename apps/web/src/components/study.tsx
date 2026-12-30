@@ -177,7 +177,7 @@ export function ConfirmTestForm(props: {
         <input value={topics} onChange={(e) => setTopics(e.target.value)} maxLength={1_000} />
       </label>
       <div className="row">
-        <button type="submit" disabled={!hydrated || busy}>
+        <button type="submit" className={c ? undefined : "secondary"} disabled={!hydrated || busy}>
           {c ? "Confirm this test" : "Add test"}
         </button>
         {status ? (
@@ -307,10 +307,10 @@ export function StudyRequestForm(props: { testId: string; material: MaterialOpti
   }
 
   return (
-    <form onSubmit={submit} className="stack" data-testid="study-request">
-      <fieldset className="stack small">
+    <form onSubmit={submit} className="entry stack" data-testid="study-request">
+      <fieldset>
         <legend>
-          <strong>Material to study from</strong>
+          <h3>Material to study from</h3>
         </legend>
         {props.material.length === 0 ? (
           <p className="muted">
@@ -321,8 +321,12 @@ export function StudyRequestForm(props: { testId: string; material: MaterialOpti
         {props.material.map((m) => (
           <label key={m.id} className="checkbox">
             <input type="checkbox" checked={chosen.has(m.id)} onChange={() => toggle(m.id)} />
-            {m.kind === "course_page" ? "Course page" : "Assignment"}: {m.title} ({m.characters}{" "}
-            characters){m.suggested ? " · suggested" : ""}
+            <span>
+              {m.kind === "course_page" ? "Course page" : "Assignment"}: {m.title}{" "}
+              <span className="small muted">
+                ({m.characters} characters){m.suggested ? " · suggested" : ""}
+              </span>
+            </span>
           </label>
         ))}
       </fieldset>
@@ -336,14 +340,14 @@ export function StudyRequestForm(props: { testId: string; material: MaterialOpti
           style={{ width: "100%" }}
         />
       </label>
+      <label>
+        Size{" "}
+        <select value={length} onChange={(e) => setLength(e.target.value)} style={{ width: 160 }}>
+          <option value="brief">Brief</option>
+          <option value="standard">Standard</option>
+        </select>
+      </label>
       <div className="row">
-        <label>
-          Size{" "}
-          <select value={length} onChange={(e) => setLength(e.target.value)}>
-            <option value="brief">Brief</option>
-            <option value="standard">Standard</option>
-          </select>
-        </label>
         <button type="submit" disabled={!hydrated || busy}>
           Prepare study pack request
         </button>
@@ -416,19 +420,17 @@ function QuestionCard({ planId, q, n }: { planId: string; q: Question; n: number
   }
 
   return (
-    <article className="card stack small" data-testid="practice-question">
-      <p>
+    <article className="entry stack" data-testid="practice-question">
+      <div>
+        <h3>
+          {n}. {q.prompt}
+        </h3>
         <span className="badge">Practice — not the real test</span>{" "}
         {q.topic ? <span className="badge">{q.topic}</span> : null}
-      </p>
-      <p>
-        <strong>
-          {n}. {q.prompt}
-        </strong>
-      </p>
+      </div>
       {q.choices.length > 0 ? (
-        <fieldset>
-          <legend className="small muted">Choose one</legend>
+        <fieldset className="stack">
+          <legend>Choose one</legend>
           {q.choices.map((c) => (
             <label key={c} className="checkbox">
               <input
@@ -488,8 +490,8 @@ function QuestionCard({ planId, q, n }: { planId: string; q: Question; n: number
         </div>
       )}
       {result ? (
-        <p data-testid="attempt-result" className={result.correct ? "" : "error"}>
-          {result.correct ? "Correct." : "Not quite."}
+        <p data-testid="attempt-result" className={result.correct ? "ok" : "error"}>
+          <strong>{result.correct ? "Correct." : "Not quite."}</strong>
         </p>
       ) : null}
       {revealed ? (
@@ -580,8 +582,8 @@ export function AvailabilityForm(props: {
         Study schedules only use these times and never reach a test.
       </p>
       {Object.entries(DAY_LABEL).map(([d, label]) => (
-        <label key={d} className="row">
-          <span style={{ minWidth: 100 }}>{label}</span>
+        <label key={d} className="availability-row">
+          <span>{label}</span>
           <input
             value={text[d] ?? ""}
             onChange={(e) => setText({ ...text, [d]: e.target.value })}
