@@ -4,6 +4,7 @@ import { getSessionUser } from "@/lib/session";
 import { serverEnv } from "@/lib/server-env";
 import { SignInForm } from "@/components/sign-in-form";
 import { ProceduralBackground } from "@/components/procedural-background";
+import { SchoolLogo } from "@/components/school-logo";
 
 export const dynamic = "force-dynamic";
 
@@ -18,9 +19,7 @@ export default async function SignInPage() {
         <div className="hero-inner">
           <div className="hero-copy">
             <p className="brand sign-in-brand">
-              <span className="brand-mark" aria-hidden="true">
-                S
-              </span>
+              <SchoolLogo />
               <strong>Scholar AI</strong>
             </p>
             <h1>Sign in</h1>

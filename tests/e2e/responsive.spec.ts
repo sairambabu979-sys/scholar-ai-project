@@ -11,6 +11,11 @@ async function expectAccessiblePage(page: Page, path: string, heading?: string |
   await expect(h1).toBeVisible();
   await expect(page.locator("main#main")).toHaveCount(1);
 
+  const logo = page.getByRole("img", { name: "North Allegheny" });
+  await expect(logo).toBeVisible();
+  const loaded = await logo.evaluate((img: HTMLImageElement) => img.naturalWidth);
+  expect(loaded, `school logo on ${path}`).toBeGreaterThan(0);
+
   const overflow = await page.evaluate(() => {
     // Real Canvas course and assignment names are far longer than the fixtures.
     for (const o of document.querySelectorAll("option")) o.label = "Long course name ".repeat(12);

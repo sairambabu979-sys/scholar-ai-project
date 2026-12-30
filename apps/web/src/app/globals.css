@@ -192,19 +192,15 @@ a:hover {
   color: var(--text);
 }
 
+/* The logo's "A" is black, so it sits on white in every theme, as on the district's own site. */
 .brand-mark {
-  display: grid;
-  width: 40px;
+  width: 88px;
   height: 40px;
   flex: 0 0 auto;
-  place-items: center;
-  border: 1px solid #caa227;
   border-radius: var(--radius);
-  background: #1a1a1a;
-  color: #e7c24a;
-  font-size: var(--text-md);
-  font-weight: 800;
-  letter-spacing: -0.06em;
+  background: #ffffff;
+  padding: 4px 8px;
+  object-fit: contain;
 }
 
 .brand-copy {

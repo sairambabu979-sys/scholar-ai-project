@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ProceduralBackground } from "@/components/procedural-background";
+import { SchoolLogo } from "@/components/school-logo";
 
 /** A wrong address, or a task, test or study pack that is gone (or was never this student's). */
 export default function NotFound() {
@@ -10,9 +11,7 @@ export default function NotFound() {
         <div className="hero-inner">
           <div className="hero-copy">
             <p className="brand sign-in-brand">
-              <span className="brand-mark" aria-hidden="true">
-                S
-              </span>
+              <SchoolLogo />
               <strong>Scholar AI</strong>
             </p>
             <h1>Page not found</h1>
