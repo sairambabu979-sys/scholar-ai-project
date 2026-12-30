@@ -10,7 +10,6 @@ type GLState = {
   uResolution: WebGLUniformLocation | null;
   count: number;
   raf: number;
-  ro: ResizeObserver;
 };
 
 const VERT = `#version 300 es
@@ -166,31 +165,11 @@ function mulberry32(seed: number) {
   };
 }
 
-type Density = "off" | "less" | "normal" | "more";
-
-function readDensity(): Density {
-  if (typeof window === "undefined") return "normal";
-  const v = window.localStorage.getItem("scholar-bg-density");
-  if (v === "off" || v === "less" || v === "normal" || v === "more") return v;
-  return "normal";
-}
-
-function densityFactor(d: Density) {
-  if (d === "off") return 0;
-  if (d === "less") return 0.45;
-  if (d === "more") return 1.7;
-  return 1;
-}
-
-function buildInstances(width: number, height: number, density: Density) {
+function buildInstances(width: number, height: number) {
   const rand = mulberry32(Math.floor(width * 0.37 + height * 0.73 + 17));
-  const area = width * height;
-  const factor = densityFactor(density);
-  const base = Math.floor(area / 6500);
-  const count = Math.max(40, Math.min(420, Math.floor(base * factor)));
+  const count = Math.max(40, Math.min(420, Math.floor((width * height) / 6500)));
   // 2 center, 2 scale, 1 rot, 1 alpha, 1 tone
   const data = new Float32Array(count * 7);
-  const alphaBoost = density === "less" ? 0.85 : density === "more" ? 1.1 : 1;
   for (let i = 0; i < count; i++) {
     const o = i * 7;
     const x = rand();
@@ -202,7 +181,7 @@ function buildInstances(width: number, height: number, density: Density) {
     data[o + 2] = size * aspect;
     data[o + 3] = size;
     data[o + 4] = rand() * Math.PI;
-    data[o + 5] = (0.03 + rand() * 0.06) * alphaBoost;
+    data[o + 5] = 0.03 + rand() * 0.06;
     data[o + 6] = rand() > 0.62 ? 0.85 + rand() * 0.15 : rand() * 0.25;
   }
   return { data, count };
@@ -266,10 +245,7 @@ export function ProceduralBackground() {
       uResolution,
       count: 0,
       raf: 0,
-      ro: null as unknown as ResizeObserver,
     };
-
-    let density = readDensity();
 
     const resize = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -284,11 +260,7 @@ export function ProceduralBackground() {
         canvas.style.height = h + "px";
         gl.viewport(0, 0, pw, ph);
       }
-      if (density === "off") {
-        state.count = 0;
-        return;
-      }
-      const { data, count } = buildInstances(w, h, density);
+      const { data, count } = buildInstances(w, h);
       state.count = count;
       gl.bindBuffer(gl.ARRAY_BUFFER, instBuf);
       gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
@@ -297,7 +269,6 @@ export function ProceduralBackground() {
     const draw = (t: number) => {
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
-      if (state.count === 0) return;
       gl.useProgram(program);
       gl.bindVertexArray(vao);
       gl.uniform2f(uResolution, window.innerWidth, window.innerHeight);
@@ -321,16 +292,14 @@ export function ProceduralBackground() {
       resize();
       draw(0);
       stop();
-      if (!reduced.matches && density !== "off" && state.count > 0) {
-        state.raf = window.requestAnimationFrame(loop);
-      }
+      if (!reduced.matches) state.raf = window.requestAnimationFrame(loop);
     };
 
     sync();
 
     const onResize = () => {
       resize();
-      if (reduced.matches || density === "off") draw(0);
+      if (reduced.matches) draw(0);
     };
     window.addEventListener("resize", onResize);
 
@@ -339,19 +308,9 @@ export function ProceduralBackground() {
     };
     reduced.addEventListener("change", onMotionChange);
 
-    const onDensity = (e: Event) => {
-      const next = (e as CustomEvent).detail as Density;
-      if (next === "off" || next === "less" || next === "normal" || next === "more") {
-        density = next;
-        sync();
-      }
-    };
-    window.addEventListener("scholar:bg-density", onDensity as EventListener);
-
     return () => {
       window.removeEventListener("resize", onResize);
       reduced.removeEventListener("change", onMotionChange);
-      window.removeEventListener("scholar:bg-density", onDensity as EventListener);
       stop();
       gl.deleteBuffer(quadBuf);
       gl.deleteBuffer(instBuf);
