@@ -57,8 +57,8 @@ export default defineConfig({
   reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
   use: {
     baseURL: APP_URL,
-    // The demo student's saved zone. In any other zone (GitHub runs in UTC) a notice appears while the
-    // page is still loading and pushes it down, so a click made at that moment misses its target.
+    // The demo student's saved zone. In any other zone (GitHub runs in UTC) the timezone notice floats
+    // over part of every page.
     timezoneId: "America/New_York",
     trace: "retain-on-failure",
     ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE

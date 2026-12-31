@@ -46,8 +46,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           </div>
         </header>
         <main id="main" className="app-content">
-          <DeviceTimezone saved={timezone} />
           {children}
+          <DeviceTimezone saved={timezone} />
         </main>
       </div>
     </div>

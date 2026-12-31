@@ -24,8 +24,16 @@ test("a device in another zone is offered a switch, never switched silently", as
   const notice = page.getByTestId("timezone-mismatch");
   await expect(notice).toContainText("Dates here use America/New_York");
   await expect(notice.getByRole("button", { name: "Use Europe/London" })).toBeVisible();
+  // On screen without scrolling, and the page stays put: a page that moves makes clicks miss.
+  await expect(notice).toBeInViewport({ ratio: 1 });
+  const titleTop = () =>
+    page
+      .getByRole("heading", { level: 1 })
+      .evaluate((title) => title.getBoundingClientRect().top + window.scrollY);
+  const besideNotice = await titleTop();
   await notice.getByRole("button", { name: "Keep America/New_York" }).click();
   await expect(notice).toHaveCount(0);
+  expect(await titleTop()).toBeCloseTo(besideNotice, 0);
   await page.reload();
   await expect(page.getByTestId("timezone-mismatch")).toHaveCount(0);
 

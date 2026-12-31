@@ -542,10 +542,6 @@ li + li {
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.12);
 }
 
-.notice + .hero-full-bleed {
-  margin-top: 0;
-}
-
 .hero-inner {
   display: flex;
   align-items: flex-end;
@@ -969,6 +965,37 @@ fieldset > div + div {
   padding: var(--space-2);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
+}
+
+/* Only the browser knows its timezone, so this appears after the page does. It comes last and floats
+   at the bottom of the screen, so nothing above it moves. */
+.timezone-notice {
+  width: fit-content;
+  gap: 8px 16px;
+  margin: 32px auto 0;
+  /* Solid, because it passes over other text. */
+  background: linear-gradient(var(--warn-bg), var(--warn-bg)), var(--surface-solid);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.12);
+}
+
+/* In a window both narrow and low, such as one zoomed to 400%, it would cover the whole page. */
+@media (min-width: 640px), (min-height: 480px) {
+  .timezone-notice {
+    position: sticky;
+    z-index: 1;
+    bottom: 16px;
+  }
+
+  /* Keeps whatever Tab moves to from stopping behind the notice. */
+  html:has(.timezone-notice) {
+    scroll-padding-bottom: min(304px, 50vh);
+  }
+}
+
+/* The notice makes the page taller. Where scrollbars take up room, this keeps a new one from
+   narrowing the page. */
+html:has(.app-shell) {
+  scrollbar-gutter: stable;
 }
 
 .error {
