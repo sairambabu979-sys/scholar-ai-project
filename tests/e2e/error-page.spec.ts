@@ -15,8 +15,10 @@ test("a failed page says when the database is the cause, and loads once it is ba
   try {
     // Hiding a table fails the same lookup a stopped database does. Sign-in only: cause unknown.
     await rename("sessions", "sessions_hidden");
+    const firstCheck = page.waitForResponse("**/api/health");
     await page.goto("/settings");
     await expect(title).toHaveText("This page couldn't load");
+    await firstCheck; // Or it could meet the next step, and the page would recover too early.
 
     // The health check fails too: it is the database.
     await rename("worker_heartbeats", "worker_heartbeats_hidden");

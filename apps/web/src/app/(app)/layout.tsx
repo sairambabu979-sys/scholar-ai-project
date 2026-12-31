@@ -5,6 +5,7 @@ import { DeviceTimezone } from "@/components/device-timezone";
 import { savedTimeZone } from "@/lib/services";
 import { AppNavigation } from "@/components/app-navigation";
 import { ProceduralBackground } from "@/components/procedural-background";
+import { SchoolLogo } from "@/components/school-logo";
 
 export const dynamic = "force-dynamic";
 
@@ -16,9 +17,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <ProceduralBackground />
       <aside className="app-sidebar" aria-label="Scholar AI workspace">
         <Link href="/dashboard" className="brand">
-          <span className="brand-mark" aria-hidden="true">
-            S
-          </span>
+          <SchoolLogo />
           <span className="brand-copy">
             <strong>Scholar AI</strong>
             <span>Study workspace</span>
@@ -47,8 +46,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           </div>
         </header>
         <main id="main" className="app-content">
-          <DeviceTimezone saved={timezone} />
           {children}
+          <DeviceTimezone saved={timezone} />
         </main>
       </div>
     </div>

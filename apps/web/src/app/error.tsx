@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { ProceduralBackground } from "@/components/procedural-background";
+import { SchoolLogo } from "@/components/school-logo";
 
 const PAGE_FAILED = {
   title: "This page couldn't load",
@@ -39,9 +40,7 @@ export default function ErrorPage({ retry }: { retry: () => void }) {
         <div className="hero-inner">
           <div className="hero-copy">
             <p className="brand sign-in-brand">
-              <span className="brand-mark" aria-hidden="true">
-                S
-              </span>
+              <SchoolLogo />
               <strong>Scholar AI</strong>
             </p>
             <h1>{message.title}</h1>

@@ -63,21 +63,23 @@ export function DeviceTimezone({ saved }: { saved: string | null }) {
   }
 
   return (
-    <p className="notice" role="status" data-testid="timezone-mismatch">
+    <p className="notice row timezone-notice" role="status" data-testid="timezone-mismatch">
       Dates here use {saved}, but this device reports {action.zone}.{" "}
-      <button
-        type="button"
-        onClick={() =>
-          save(action.zone).catch((err: unknown) =>
-            setStatus(err instanceof Error ? err.message : "Could not save"),
-          )
-        }
-      >
-        Use {action.zone}
-      </button>{" "}
-      <button type="button" className="secondary" onClick={keep}>
-        Keep {saved}
-      </button>
+      <span className="row">
+        <button
+          type="button"
+          onClick={() =>
+            save(action.zone).catch((err: unknown) =>
+              setStatus(err instanceof Error ? err.message : "Could not save"),
+            )
+          }
+        >
+          Use {action.zone}
+        </button>{" "}
+        <button type="button" className="secondary" onClick={keep}>
+          Keep {saved}
+        </button>
+      </span>
       {status ? <span className="small"> {status}</span> : null}
     </p>
   );
