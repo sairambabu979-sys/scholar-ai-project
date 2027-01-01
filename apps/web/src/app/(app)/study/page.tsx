@@ -4,6 +4,8 @@ import { todayInTimeZone } from "@scholar/domain";
 import { listTestCandidates, listTests } from "@scholar/services";
 import { requirePageUser } from "@/lib/session";
 import { db } from "@/lib/db";
+import { testDay } from "@/lib/when";
+import { Hero } from "@/components/hero";
 import { ConfirmTestForm } from "@/components/study";
 
 export const dynamic = "force-dynamic";
@@ -29,40 +31,41 @@ export default async function StudyPage() {
   const today = todayInTimeZone(now, tz);
   const tests = confirmed
     .map((t) => {
-      const day =
-        t.date.kind === "instant"
-          ? todayInTimeZone(new Date(t.date.at), tz)
-          : t.date.kind === "date"
-            ? t.date.date
-            : null;
+      const day = testDay(t.date, tz);
       return { ...t, day, past: day !== null && day < today };
     })
     .sort(
       (a, b) => Number(a.past) - Number(b.past) || (a.day ?? "9999").localeCompare(b.day ?? "9999"),
     );
   const next = tests.find((t) => t.day && !t.past);
+  const ahead = tests.filter((t) => !t.past).length;
   const courseOptions = courses
     .filter((c) => c.available)
     .map((c) => ({ id: c.id, label: [c.courseCode, c.name].filter(Boolean).join(" — ") }));
   return (
     <>
-      <section className="hero hero-full-bleed" aria-label="Test prep overview">
-        <div className="hero-inner">
-          <div className="hero-copy">
-            <h1>Test prep</h1>
-            <p className="hero-subhead">
-              Confirm a test, pick course material, and approve a study pack only when you’re ready.
-            </p>
-          </div>
-          {next ? (
-            <p className="hero-fact">
-              <span className="hero-fact-label">Next test</span>
-              <strong>{next.title}</strong>
-              <span>{next.dateLabel}</span>
-            </p>
-          ) : null}
-        </div>
-      </section>
+      <Hero
+        label="Test prep overview"
+        title="Test prep"
+        now={
+          ahead
+            ? `${ahead} test${ahead === 1 ? "" : "s"} ahead.`
+            : tests.length
+              ? "None ahead."
+              : "No tests yet."
+        }
+      >
+        <p className="hero-lead">
+          Confirm a test, pick course material, and approve a study pack only when you’re ready.
+        </p>
+        {next ? (
+          <p className="hero-fact">
+            <span>Next test</span>
+            <strong>{next.title}</strong>
+            <span>{next.dateLabel}</span>
+          </p>
+        ) : null}
+      </Hero>
       <div className="split">
         <div>
           <section className="card stack" aria-labelledby="tests-heading" data-testid="tests">

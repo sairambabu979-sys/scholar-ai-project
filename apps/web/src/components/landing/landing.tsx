@@ -2,21 +2,11 @@
 
 import gsap from "gsap";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
-import { sans, serif } from "@/app/fonts";
+import { useEffect, useRef } from "react";
 import { NAV_LINKS } from "@/components/nav-links";
 import { SchoolLogo } from "@/components/school-logo";
-import { Cursor } from "./cursor";
-import { loadImages } from "./load-images";
-import { PagesCanvas, type Pages, type View } from "./pages-canvas";
-import markedPages from "./pages-marked.webp";
-import plainPages from "./pages-plain.webp";
+import { Sky, wantsCalm } from "@/components/sky/sky";
 import s from "./landing.module.css";
-
-const START_ZOOM = 2.6;
-const START_BLOCK_LOG2 = 6; // 64px blocks
-/** The counter holds here until the images and fonts are really ready. */
-const LOADING_SHARE = 0.9;
 
 const HEADLINE = ["Your classes,", "underlined."] as const;
 
@@ -35,69 +25,29 @@ function Line({ text, className }: { text: string; className?: string }) {
 /** The front page for someone who is signed out: one screen, and the way in. */
 export function Landing({ schoolYear }: { schoolYear: string }) {
   const rootRef = useRef<HTMLDivElement>(null);
-  const numberRef = useRef<HTMLSpanElement>(null);
-  const view = useRef<View>({ zoom: START_ZOOM, pixel: 2 ** START_BLOCK_LOG2 });
-  const [pages, setPages] = useState<Pages | null>(null);
+  const introRef = useRef<gsap.Context | null>(null);
 
-  useEffect(() => {
-    const root = rootRef.current!;
-    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const aborter = new AbortController();
-    const shown = { value: 0 };
-    const ctx = gsap.context(() => {}, root);
+  useEffect(() => () => introRef.current?.revert(), []);
 
-    const paint = () => {
-      numberRef.current!.textContent = String(Math.round(shown.value * 100)).padStart(2, "0");
-    };
-    paint();
-    Object.assign(
-      view.current,
-      calm ? { zoom: 1, pixel: 1 } : { zoom: START_ZOOM, pixel: 2 ** START_BLOCK_LOG2 },
-    );
-
-    let follow: ReturnType<typeof gsap.quickTo> | undefined;
-    ctx.add(() => {
-      follow = gsap.quickTo(shown, "value", {
-        duration: 0.4,
-        ease: "power1.out",
-        onUpdate: paint,
-      });
-    });
-
-    function play() {
+  /** Brings in the words, timed from the moment the pages start to arrive. */
+  function play() {
+    introRef.current = gsap.context(() => {
       const all = (name: string) => gsap.utils.toArray<HTMLElement>(`[data-reveal="${name}"]`);
       const later = ["nav", "lead", "foot", "text", "cta"].flatMap(all);
       const chars = gsap.utils.toArray<HTMLElement>(`.${s.char}`);
 
-      if (calm) {
+      if (wantsCalm()) {
         gsap.to([...later, ...chars], { opacity: 1, duration: 0.4, ease: "power1.out" });
         return;
       }
 
-      follow?.tween.kill();
-      const block = { log2: START_BLOCK_LOG2 };
       const blurIn = (px: number, duration: number): [gsap.TweenVars, gsap.TweenVars] => [
         { opacity: 0, filter: `blur(${px}px)` },
         // A leftover blur(0px) would stop the glass inside from blurring what is behind it.
         { opacity: 1, filter: "blur(0px)", duration, ease: "power2.out", clearProps: "filter" },
       ];
       const tl = gsap.timeline();
-      tl.to(shown, { value: 1, duration: 0.8, ease: "power1.out", onUpdate: paint }, 0)
-        .to(view.current, { zoom: 1, duration: 0.9, ease: "expo.out" }, 0)
-        .to(
-          block,
-          {
-            log2: 0,
-            duration: 1,
-            ease: "none",
-            onUpdate: () => {
-              view.current.pixel = 2 ** block.log2;
-            },
-          },
-          0,
-        )
-        .to(`.${s.counter}`, { autoAlpha: 0, duration: 0.4, ease: "power1.in" }, 0.85)
-        .fromTo(all("nav"), ...blurIn(8, 0.5), 1);
+      tl.fromTo(all("nav"), ...blurIn(8, 0.5), 1);
       for (const line of gsap.utils.toArray<HTMLElement>(`.${s.line}`)) {
         tl.fromTo(
           line.children,
@@ -118,43 +68,13 @@ export function Landing({ schoolYear }: { schoolYear: string }) {
         .fromTo(all("foot"), ...blurIn(10, 0.6), 2.5)
         .fromTo(all("text"), ...blurIn(10, 0.6), 2.7)
         .fromTo(all("cta"), ...blurIn(10, 0.6), 2.85);
-    }
-
-    const fonts = Promise.all(
-      [
-        `italic 400 1em ${serif.style.fontFamily}`,
-        `400 1em ${sans.style.fontFamily}`,
-        `500 1em ${sans.style.fontFamily}`,
-      ].map((font) => document.fonts.load(font)),
-    ).catch(() => undefined); // The fallback fonts still read fine.
-
-    const images = loadImages(
-      [plainPages.src, markedPages.src],
-      (progress) => follow?.(progress * LOADING_SHARE),
-      aborter.signal,
-    ).catch((err: unknown) => {
-      if (!aborter.signal.aborted) console.error("The front page images did not load", err);
-      return null;
-    });
-
-    void Promise.all([images, fonts]).then(([bitmaps]) => {
-      if (aborter.signal.aborted) return;
-      if (bitmaps) setPages({ plain: bitmaps[0]!, marked: bitmaps[1]! });
-      ctx.add(() => {
-        play();
-      });
-    });
-
-    return () => {
-      aborter.abort();
-      ctx.revert();
-    };
-  }, []);
+    }, rootRef.current!);
+  }
 
   return (
     <main id="main" className={s.hero} data-landing>
       <div ref={rootRef} className={s.stage}>
-        <PagesCanvas pages={pages} view={view} />
+        <Sky always onArrive={play} />
 
         <header className={s.top} data-reveal="nav">
           <Link href="/" className={s.brand}>
@@ -205,12 +125,6 @@ export function Landing({ schoolYear }: { schoolYear: string }) {
           </p>
           <p>{schoolYear}</p>
         </div>
-
-        <p className={s.counter} aria-hidden="true">
-          <span ref={numberRef}>00</span>
-          <span className={s.percent}>%</span>
-        </p>
-        <Cursor />
       </div>
     </main>
   );

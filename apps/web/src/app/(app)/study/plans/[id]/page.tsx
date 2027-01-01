@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { getProfile } from "@scholar/db";
@@ -6,6 +5,7 @@ import { formatInstant } from "@scholar/domain";
 import { getStudyPlanView } from "@scholar/services";
 import { requirePageUser } from "@/lib/session";
 import { db } from "@/lib/db";
+import { Hero } from "@/components/hero";
 import { Markdown } from "@/components/markdown";
 import { PracticeQuiz, RescheduleButton } from "@/components/study";
 
@@ -26,7 +26,9 @@ export default async function StudyPlanPage(props: { params: Promise<{ id: strin
   const plan = await getStudyPlanView(db(), user.id, id);
   if (!plan) notFound();
   const now = new Date();
-  const next = plan.schedule.sessions.find((s) => new Date(s.endsAt) > now);
+  const upcoming = plan.schedule.sessions.filter((s) => new Date(s.endsAt) > now);
+  const next = upcoming[0];
+  const sessionsLeft = upcoming.length;
   const sourceTitle = new Map(plan.sources.map((s) => [s.snapshotId, s.title]));
   const Cites = ({
     refs,
@@ -44,23 +46,26 @@ export default async function StudyPlanPage(props: { params: Promise<{ id: strin
     ) : null;
   return (
     <>
-      <section className="hero hero-full-bleed" aria-label="Study pack overview">
-        <div className="hero-inner">
-          <div className="hero-copy">
-            <p className="small hero-back">
-              <Link href={`/study/tests/${plan.testId}`}>← {plan.testTitle}</Link>
-            </p>
-            <h1 data-testid="plan-title">
-              {plan.title} {plan.simulated ? <span className="badge mock">mock output</span> : null}
-            </h1>
-            <p className="hero-subhead">
-              Version {plan.version} ·{" "}
-              {plan.simulated ? "mock provider (no model was called)" : plan.model}
-              {" · "}generated {formatInstant(new Date(plan.createdAt), tz)}
-            </p>
-          </div>
-        </div>
-      </section>
+      <Hero
+        label="Study pack overview"
+        title={plan.title}
+        titleTestId="plan-title"
+        now={
+          sessionsLeft
+            ? `${sessionsLeft} session${sessionsLeft === 1 ? "" : "s"} left.`
+            : "No sessions left."
+        }
+        back={{ href: `/study/tests/${plan.testId}`, label: plan.testTitle }}
+      >
+        {plan.simulated ? <p className="badge mock">mock output</p> : null}
+        <p className="hero-lead">
+          Version {plan.version},{" "}
+          {plan.simulated ? "from the mock provider (no model was called)" : `by ${plan.model}`}
+        </p>
+        <p className="hero-fact">
+          <span>Generated {formatInstant(new Date(plan.createdAt), tz)}</span>
+        </p>
+      </Hero>
 
       <div className="split">
         {/* First in the document so a phone still opens on the schedule. */}

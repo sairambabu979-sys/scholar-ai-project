@@ -1,12 +1,11 @@
 "use client";
 
 import { useEffect, useRef, type RefObject } from "react";
-import s from "./landing.module.css";
+import type { Pages } from "./pages";
+import s from "./sky.module.css";
 
 /** Owned by the intro timeline and read here every frame. */
 export type View = { zoom: number; pixel: number };
-/** The same floating pages twice, aligned pixel for pixel: plain, and highlighted with notes. */
-export type Pages = { plain: ImageBitmap; marked: ImageBitmap };
 
 type Stamp = { x: number; y: number; strength: number; born: number };
 type Box = { x: number; y: number; w: number; h: number };
@@ -45,7 +44,6 @@ function drawBrush(brush: HTMLCanvasElement, r: number) {
 export function PagesCanvas(props: { pages: Pages | null; view: RefObject<View> }) {
   const { pages, view } = props;
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const clipRef = useRef<HTMLDivElement>(null);
   const imageRef = useRef<HTMLDivElement>(null);
   const unitRef = useRef<HTMLDivElement>(null);
 
@@ -63,7 +61,6 @@ export function PagesCanvas(props: { pages: Pages | null; view: RefObject<View> 
 
     let dpr = 1;
     let heroBox: Box = { x: 0, y: 0, w: 0, h: 0 };
-    let clip = heroBox;
     let image = heroBox;
     let radius = 0;
     let brushHalf = 0;
@@ -80,14 +77,10 @@ export function PagesCanvas(props: { pages: Pages | null; view: RefObject<View> 
 
     function measure() {
       const h = hero.getBoundingClientRect();
-      const within = (el: HTMLElement): Box => {
-        const b = el.getBoundingClientRect();
-        return { x: b.x - h.x, y: b.y - h.y, w: b.width, h: b.height };
-      };
+      const i = imageRef.current!.getBoundingClientRect();
       dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
       heroBox = { x: h.x, y: h.y, w: h.width, h: h.height };
-      clip = within(clipRef.current!);
-      image = within(imageRef.current!);
+      image = { x: i.x - h.x, y: i.y - h.y, w: i.width, h: i.height };
       radius = BRUSH_RADIUS * (unitRef.current!.getBoundingClientRect().width / 100);
       brushHalf = Math.round(radius * MASK_SCALE);
       for (const c of [canvas, layer]) {
@@ -156,10 +149,6 @@ export function PagesCanvas(props: { pages: Pages | null; view: RefObject<View> 
 
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, heroBox.w, heroBox.h);
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(clip.x, clip.y, clip.w, clip.h);
-      ctx.clip();
       ctx.drawImage(showAll ? marked : plain, x, y, w, h);
       if (!showAll && stamps.length > 0) {
         layerCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -171,7 +160,6 @@ export function PagesCanvas(props: { pages: Pages | null; view: RefObject<View> 
         ctx.setTransform(1, 0, 0, 1, 0, 0); // the layer is already at device size
         ctx.drawImage(layer, 0, 0);
       }
-      ctx.restore();
     }
 
     /** Square blocks, in CSS px, on a grid that starts at the top left of the hero. */
@@ -207,8 +195,14 @@ export function PagesCanvas(props: { pages: Pages | null; view: RefObject<View> 
     }
 
     function onMove(e: PointerEvent) {
-      if (e.pointerType === "mouse")
-        pointer = { x: e.clientX - heroBox.x, y: e.clientY - heroBox.y };
+      if (e.pointerType !== "mouse") return;
+      const h = hero.getBoundingClientRect(); // not the measured box: the page may have scrolled
+      const x = e.clientX - h.x;
+      const y = e.clientY - h.y;
+      // Out of the brush's reach there is nothing to mark, so let the canvas rest.
+      if (x < -radius || y < -radius || x > h.width + radius || y > h.height + radius)
+        pointer = last = null;
+      else pointer = { x, y };
     }
     function onLeave(e: MouseEvent) {
       if (e.relatedTarget) return;
@@ -220,9 +214,15 @@ export function PagesCanvas(props: { pages: Pages | null; view: RefObject<View> 
     resize.observe(hero);
     window.addEventListener("pointermove", onMove);
     document.addEventListener("mouseout", onLeave);
-    frame = requestAnimationFrame(tick);
+    // Draw only while the pages are on screen.
+    const watch = new IntersectionObserver((entries) => {
+      cancelAnimationFrame(frame);
+      if (entries.at(-1)!.isIntersecting) frame = requestAnimationFrame(tick);
+    });
+    watch.observe(hero);
     return () => {
       cancelAnimationFrame(frame);
+      watch.disconnect();
       resize.disconnect();
       window.removeEventListener("pointermove", onMove);
       document.removeEventListener("mouseout", onLeave);
@@ -232,10 +232,8 @@ export function PagesCanvas(props: { pages: Pages | null; view: RefObject<View> 
   return (
     <>
       <canvas ref={canvasRef} className={s.canvas} aria-hidden="true" />
-      <div ref={clipRef} className={s.clipBox}>
-        <div ref={imageRef} className={s.imageBox} />
-      </div>
-      <div ref={unitRef} className={s.unitProbe} />
+      <div ref={imageRef} className={s.image} />
+      <div ref={unitRef} className={s.unit} />
     </>
   );
 }

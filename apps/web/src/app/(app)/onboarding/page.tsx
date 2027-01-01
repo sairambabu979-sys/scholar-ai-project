@@ -1,6 +1,7 @@
 import { listTimeZones } from "@scholar/domain";
 import { requirePageUser } from "@/lib/session";
 import { loadAccountState } from "@/lib/account-state";
+import { Hero } from "@/components/hero";
 import { TimezoneForm } from "@/components/timezone-form";
 import { GoogleTasksConnection } from "@/components/google-tasks-connection";
 import { GoogleCallbackNotice } from "@/components/google-callback-notice";
@@ -20,16 +21,11 @@ export default async function OnboardingPage(props: {
 
   return (
     <>
-      <section className="hero hero-full-bleed" aria-label="Setup overview">
-        <div className="hero-inner">
-          <div className="hero-copy">
-            <h1>Set up Scholar AI</h1>
-            <p className="hero-subhead">
-              Connect what you need, choose what to import, and keep control of every action.
-            </p>
-          </div>
-        </div>
-      </section>
+      <Hero label="Setup overview" title={["Set up", "Scholar AI"]}>
+        <p className="hero-lead">
+          Connect what you need, choose what to import, and keep control of every action.
+        </p>
+      </Hero>
       <GoogleCallbackNotice google={google} reason={reason} />
       <div className="split">
         <ol className="steps">

@@ -83,7 +83,7 @@ export function DashboardBuckets(props: {
   }
 
   return (
-    <>
+    <div className="split dashboard-split">
       <div className="card card-quiet dashboard-toolbar">
         {props.children}
         <label className="bg-control" htmlFor="tasks-per-section">
@@ -105,12 +105,8 @@ export function DashboardBuckets(props: {
           </select>
         </label>
       </div>
-      <div className="split">
-        <div>{props.sections.filter((s) => LEADS.includes(s.key)).map(bucket)}</div>
-        <div className="side">
-          {props.sections.filter((s) => !LEADS.includes(s.key)).map(bucket)}
-        </div>
-      </div>
-    </>
+      <div>{props.sections.filter((s) => LEADS.includes(s.key)).map(bucket)}</div>
+      <div className="side">{props.sections.filter((s) => !LEADS.includes(s.key)).map(bucket)}</div>
+    </div>
   );
 }

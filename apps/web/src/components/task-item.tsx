@@ -8,6 +8,7 @@ import {
   type DateOnly,
   type EffectiveDeadline,
 } from "@scholar/domain";
+import { dueInWords } from "@/lib/when";
 
 export type DashboardTask = TaskView & {
   deadline: EffectiveDeadline | null;
@@ -23,10 +24,9 @@ function dueLabel(deadline: EffectiveDeadline | null, today: DateOnly, tz: strin
   const when = deadline.instant
     ? formatInstant(deadline.instant, tz)
     : formatDateOnly(deadline.date);
-  if (d === 0) return { tone: "today", lead: "Due today", when };
-  if (d === 1) return { tone: "later", lead: "Due tomorrow", when };
-  if (d < 0) return { tone: "late", lead: `Overdue by ${-d} day${d === -1 ? "" : "s"}`, when };
-  return { tone: "later", lead: `Due ${when}` };
+  if (d > 1) return { tone: "later", lead: `Due ${when}` };
+  const tone = d < 0 ? "late" : d === 0 ? "today" : "later";
+  return { tone, lead: dueInWords(today, deadline.date), when };
 }
 
 /** Task text is untrusted provider content: rendered as escaped plain text only. */

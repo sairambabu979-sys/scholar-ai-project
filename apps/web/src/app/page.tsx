@@ -1,8 +1,6 @@
 import { redirect } from "next/navigation";
-import { preload } from "react-dom";
 import { Landing } from "@/components/landing/landing";
-import markedPages from "@/components/landing/pages-marked.webp";
-import plainPages from "@/components/landing/pages-plain.webp";
+import { preloadPages } from "@/components/sky/pages";
 import { getSessionUser } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -15,8 +13,6 @@ function schoolYear(now: Date): string {
 
 export default async function Home() {
   if (await getSessionUser()) redirect("/dashboard");
-  // The page reads them with fetch() to show real progress, so preload them the same way.
-  for (const { src } of [plainPages, markedPages])
-    preload(src, { as: "fetch", crossOrigin: "anonymous" });
+  preloadPages();
   return <Landing schoolYear={schoolYear(new Date())} />;
 }

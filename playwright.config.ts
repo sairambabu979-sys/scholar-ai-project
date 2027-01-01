@@ -71,7 +71,7 @@ export default defineConfig({
       name: "chromium",
       use: { ...devices["Desktop Chrome"] },
       dependencies: ["setup"],
-      testIgnore: /(responsive|canvas|assistance|study)\.spec\.ts/,
+      testIgnore: /(responsive|hero|canvas|assistance|study)\.spec\.ts/,
     },
     {
       // Runs after the main journeys, as the student who has already imported tasks.
@@ -93,6 +93,13 @@ export default defineConfig({
       use: { ...devices["Desktop Chrome"] },
       dependencies: ["assistance"],
       testMatch: /study\.spec\.ts/,
+    },
+    {
+      // How every page opens, once there are tasks, a test and a study pack to open.
+      name: "hero",
+      use: { ...devices["Desktop Chrome"] },
+      dependencies: ["study"],
+      testMatch: /hero\.spec\.ts/,
     },
     {
       name: "mobile",

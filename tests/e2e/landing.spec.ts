@@ -1,39 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
-import { ALICE_STATE, pageAs } from "./helpers.ts";
+import { ALICE_STATE, countPixels, pageAs, watchErrors } from "./helpers.ts";
 
 const HEADLINE = "Your classes, underlined.";
-
-/** Console errors and CSP violations; the front page must load with neither. */
-function watchErrors(page: Page) {
-  const errors: string[] = [];
-  page.on("console", (m) => {
-    if (m.type() === "error") errors.push(m.text());
-  });
-  page.on("pageerror", (e) => errors.push(e.message));
-  return errors;
-}
 
 /** The entrance has finished: the button is the last thing to appear. */
 async function settled(page: Page) {
   await expect(page.getByRole("link", { name: "See what’s due" })).toHaveCSS("opacity", "1", {
     timeout: 30_000,
-  });
-}
-
-/** How many sampled canvas pixels are paper, and how many are highlighter yellow. */
-function countPixels(page: Page) {
-  return page.evaluate(() => {
-    const canvas = document.querySelector("canvas")!;
-    const { data } = canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height);
-    let paper = 0;
-    let marked = 0;
-    for (let i = 0; i < data.length; i += 4 * 7) {
-      const [r, g, b, a] = [data[i]!, data[i + 1]!, data[i + 2]!, data[i + 3]!];
-      if (a < 200) continue;
-      paper++;
-      if (r > 200 && r - b > 90 && g > 140) marked++;
-    }
-    return { paper, marked };
   });
 }
 

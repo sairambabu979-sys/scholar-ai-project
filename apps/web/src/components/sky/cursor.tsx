@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import s from "./landing.module.css";
+import s from "./cursor.module.css";
 
 const LEFT_AFTER_60FPS_FRAME = 0.7;
 const FRAME_MS = 16.67;

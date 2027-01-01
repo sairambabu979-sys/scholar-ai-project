@@ -1,16 +1,18 @@
 "use client";
 import { useEffect, useState } from "react";
-import { SchoolLogo } from "@/components/school-logo";
+import { SkyScreen } from "@/components/sky-screen";
+
+type Title = readonly [string, string];
 
 const PAGE_FAILED = {
-  title: "This page couldn't load",
+  title: ["This page", "couldn't load"] as Title,
   summary: "Something went wrong while opening it.",
   step: "Load it again",
   detail: "It may have been a one-time problem, so try again first.",
 };
 
 const DATABASE_DOWN = {
-  title: "Can't reach the database",
+  title: ["Can't reach", "the database"] as Title,
   summary: "Scholar AI keeps your tasks in a database on this computer, and it isn't answering.",
   step: "Open Docker Desktop",
   detail: "The database runs inside it and starts with it. Wait a few seconds, then try again.",
@@ -33,34 +35,20 @@ export default function ErrorPage({ retry }: { retry: () => void }) {
   }, []);
 
   return (
-    <main id="main" className="sign-in-main">
-      <section className="hero hero-full-bleed sign-in-hero" aria-label="Problem">
-        <div className="hero-inner">
-          <div className="hero-copy">
-            <p className="brand sign-in-brand">
-              <SchoolLogo />
-              <strong>Scholar AI</strong>
-            </p>
-            <h1>{message.title}</h1>
-            <p className="hero-subhead">{message.summary}</p>
-          </div>
+    <SkyScreen label="Problem" title={message.title} lead={message.summary}>
+      <section className="card stack">
+        <div role="alert">
+          <h2>{message.step}</h2>
+          <p>{message.detail}</p>
         </div>
+        <button type="button" onClick={() => retry()}>
+          Try again
+        </button>
+        <p className="small muted">
+          Still not working? Run <code>npm run doctor</code> in the project folder. It names the
+          problem and the fix.
+        </p>
       </section>
-      <div className="sign-in-shell">
-        <section className="card stack">
-          <div role="alert">
-            <h2>{message.step}</h2>
-            <p>{message.detail}</p>
-          </div>
-          <button type="button" onClick={() => retry()}>
-            Try again
-          </button>
-          <p className="small muted">
-            Still not working? Run <code>npm run doctor</code> in the project folder. It names the
-            problem and the fix.
-          </p>
-        </section>
-      </div>
-    </main>
+    </SkyScreen>
   );
 }

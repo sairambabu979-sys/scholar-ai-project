@@ -8,15 +8,11 @@
   --day-2: #6faee0;
   --day-3: #2f7cc4;
   --day-4: #1a62ac;
-  --sky-1: var(--day-1);
-  --sky-2: var(--day-2);
-  --sky-3: var(--day-3);
-  --sky-4: var(--day-4);
-  --bg: #e9f4fd;
-  /* Lead cards are solid; quiet cards let the sky through. */
+  --bg: var(--day-0);
+  /* Solid, because the first cards float in front of the class pages. */
   --surface: #ffffff;
   --surface-lead: #ffffff;
-  --surface-quiet: color-mix(in srgb, #ffffff 64%, transparent);
+  --surface-quiet: #eff7fe;
   --surface-solid: #ffffff;
   --text: var(--ink);
   --muted: #495d6a;
@@ -57,33 +53,6 @@
   --text-3xl: 2.5rem;
   --leading: round(1.5em, 8px);
   color-scheme: light;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    /* The same sky after sunset. */
-    --sky-1: #14304a;
-    --sky-2: #173b5f;
-    --sky-3: #17456f;
-    --sky-4: #113a64;
-    --bg: #0d1a26;
-    --surface: #152737;
-    --surface-lead: #152737;
-    --surface-quiet: color-mix(in srgb, #152737 64%, transparent);
-    --surface-solid: #152737;
-    --text: #eaf3f9;
-    --muted: #a7bcca;
-    --border: #274257;
-    --control-border: #64859c;
-    --accent-hover: color-mix(in srgb, var(--brand-gold) 80%, #ffffff);
-    --accent-ink: #8cc4f5;
-    --accent-soft: color-mix(in srgb, var(--brand-gold) 14%, #152737);
-    --danger: #ff9a94;
-    --warn-bg: color-mix(in srgb, var(--brand-gold) 14%, #152737);
-    --warn-text: color-mix(in srgb, var(--brand-gold) 55%, #ffffff);
-    --ok: #86d39b;
-    color-scheme: dark;
-  }
 }
 
 * {
@@ -145,6 +114,15 @@ a:hover {
   left: 16px;
 }
 
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .mock-banner {
   background: var(--ink);
   color: #ffffff;
@@ -183,6 +161,9 @@ a:hover {
 
 .app-main-column {
   --bar: 96px;
+  /* One pixel of the 1440 x 900 drawing that the big things scale from. It stops growing where the
+     cards stop, or the headline would outgrow the column above them. */
+  --u: min(100cqw / 1440, 100svh / 900, 1.1px);
   container-type: inline-size;
   min-height: 100vh;
 }
@@ -220,7 +201,7 @@ a:hover {
 .app-bar .glass {
   background-color: color-mix(
     in srgb,
-    color-mix(in srgb, #ffffff 5%, var(--sky-4)) 92%,
+    color-mix(in srgb, #ffffff 5%, var(--day-4)) 92%,
     transparent
   );
 }
@@ -240,7 +221,7 @@ a:hover {
 
 .app-bar .brand {
   border-radius: var(--pill);
-  background: var(--sky-4);
+  background: var(--day-4);
   padding-right: 16px;
 }
 
@@ -250,7 +231,7 @@ a:hover {
   letter-spacing: -0.03em;
 }
 
-/* The logo's "A" is black, so it sits on white in every theme, as on the district's own site. */
+/* The logo's "A" is black, so it sits on white, as on the district's own site. */
 .brand-mark {
   width: 88px;
   height: 40px;
@@ -347,30 +328,47 @@ a:hover {
   width: auto;
 }
 
-.dashboard-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 8px 24px;
+/* Beside the tasks, so nothing stands between the headline and what is due. */
+.dashboard-split {
+  grid-template-rows: auto 1fr;
 }
 
+.dashboard-split > .dashboard-toolbar {
+  grid-row: 1;
+  grid-column: 2;
+}
+
+.dashboard-split > :not(.dashboard-toolbar, .side) {
+  grid-row: 1 / 3;
+}
+
+.dashboard-split > .side {
+  grid-row: 2;
+}
+
+.dashboard-toolbar {
+  display: grid;
+  gap: 16px;
+}
+
+/* The button sits beside the heading, and what happened last goes underneath. */
 .sync-strip {
   display: flex;
-  flex: 1 1 480px;
   flex-wrap: wrap;
-  align-items: baseline;
-  gap: 8px 24px;
+  align-items: center;
+  gap: 8px 16px;
 }
 
 .sync-strip > :is(h2, p) {
   margin: 0;
 }
 
-.sync-strip .sync-status {
-  flex: 1 1 280px;
+.sync-strip h2 {
+  flex: 1;
 }
 
-.sync-strip > .notice {
+.sync-strip > :is(.sync-status, .notice) {
+  order: 1;
   flex-basis: 100%;
 }
 
@@ -383,12 +381,8 @@ a:hover {
 /* Type roles, each a clear step below the last: page, section, item, detail. */
 h1 {
   margin: 0;
-  font-family: var(--font-serif), serif;
-  font-size: clamp(3.5rem, 8cqi, 6.5rem);
-  font-style: italic;
+  font-size: inherit;
   font-weight: 400;
-  letter-spacing: -0.045em;
-  text-wrap: balance;
 }
 
 h2 {
@@ -424,12 +418,8 @@ h6 {
 }
 
 /* Large type needs less air between its lines. */
-:is(h2, .hero-fact strong) {
+h2 {
   --leading: round(up, 1.2em, 8px);
-}
-
-h1 {
-  --leading: 0.95;
 }
 
 p {
@@ -458,77 +448,151 @@ li + li {
   margin-top: 8px;
 }
 
-/* Sky: deep behind the title, fading to the page at the horizon, where the first cards float. */
-.hero-full-bleed {
+/* The opening of every page, drawn like the front page. The first cards float over its foot. */
+.hero {
+  --edge: var(--gutter);
+  --display-serif: calc(150 * var(--u));
+  --display-sans: calc(138 * var(--u));
+  --pages-w: max(calc(1482 * var(--u)), 102.92cqw);
+  /* The pages float whole, half of them behind the first cards. */
+  --pages-y: calc(100% - 0.132 * var(--pages-w));
+  --overlap: calc(0.128 * var(--pages-w));
+  /* How high the daylight reaches. White text stays above it. */
+  --glow: calc(0.47 * var(--pages-w));
+  --counter-bottom: calc(var(--overlap) + 24 * var(--u));
   --focus: #ffffff;
-  margin: calc(-1 * var(--bar, 0px)) calc(-1 * var(--gutter)) -88px;
-  padding: calc(var(--bar, 0px) + 40px) var(--gutter) 160px;
-  background: linear-gradient(
-    to top,
-    var(--bg) 0,
-    var(--sky-1) 48px,
-    var(--sky-2) 88px,
-    var(--sky-3) 128px,
-    var(--sky-4) 240px
-  );
+  min-height: calc(700 * var(--u));
+  margin: calc(-1 * var(--bar)) calc(-1 * var(--gutter)) calc(-1 * var(--overlap));
+  padding: calc(var(--bar) + 12 * var(--u)) var(--gutter)
+    calc(var(--overlap) + 0.084 * var(--pages-w));
+  overflow: hidden;
+  background:
+    linear-gradient(to top, var(--day-0) 0, transparent calc(0.34 * var(--glow))),
+    radial-gradient(
+      ellipse 145% var(--glow) at 50% 100%,
+      var(--day-0) 0%,
+      var(--day-1) 14%,
+      var(--day-2) 26%,
+      var(--day-3) 42%,
+      var(--day-4) 66%
+    );
   color: #ffffff;
 }
 
+/* A title the student or a teacher wrote can be long. */
+.hero-item {
+  --display-serif: calc(92 * var(--u));
+  --display-sans: calc(85 * var(--u));
+}
+
+/* Past about two lines it would push the page itself off the screen. */
+.hero-long {
+  --display-serif: calc(60 * var(--u));
+  --display-sans: calc(56 * var(--u));
+}
+
 .hero-inner {
+  position: relative;
   display: flex;
-  align-items: flex-end;
   justify-content: space-between;
   gap: 24px 64px;
 }
 
 .hero-copy {
-  display: grid;
   min-width: 0;
-  gap: 16px;
 }
 
-/* A title the student or a teacher wrote can be long. */
-.hero-copy:has(.hero-back) h1 {
-  font-size: clamp(2.75rem, 5.4cqi, 4.5rem);
+.hero-copy * {
+  line-height: 0.9;
 }
 
-.hero-subhead {
+.hero-line {
+  display: block;
+  letter-spacing: -0.06em;
+}
+
+.hero-serif {
+  font-family: var(--font-serif), serif;
+  font-size: var(--display-serif);
+  font-style: italic;
+}
+
+.hero-sans {
+  font-size: var(--display-sans);
+}
+
+.hero-now {
+  max-width: none;
   margin: 0;
-  font-size: var(--text-lg);
+}
+
+.hero-word {
+  display: inline-block;
+  max-width: 100%;
+}
+
+.hero-piece {
+  display: inline-block;
+  max-width: 100%;
+  animation: into-focus 800ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.hero-aside {
+  display: grid;
+  width: calc(319 * var(--u));
+  min-width: 15rem;
+  flex: 0 0 auto;
+  align-content: start;
+  justify-items: start;
+  gap: 16px;
+  /* The pages rise to the right, so this needs more room under it than the headline does. */
+  padding: calc(28 * var(--u)) 0 calc(0.05 * var(--pages-w));
+  animation: into-focus 600ms cubic-bezier(0.22, 1, 0.36, 1) 500ms backwards;
+}
+
+.hero-aside > p {
+  max-width: none;
+  margin: 0;
+}
+
+@keyframes into-focus {
+  from {
+    filter: blur(18px);
+    opacity: 0;
+  }
+}
+
+.hero-lead {
+  font-size: max(var(--text-base), calc(20 * var(--u)));
   font-weight: 500;
   letter-spacing: -0.02em;
-  text-wrap: pretty;
+  text-wrap: balance;
 }
 
-/* Marked the way a student would mark it. */
-.hero-overdue {
-  border-radius: 6px 3px 7px 4px;
-  background: var(--brand-gold);
-  color: var(--ink);
-  padding: 2px 8px;
-  font-weight: 600;
+.hero-lead strong {
+  font-weight: inherit;
 }
 
 .hero-fact {
   display: grid;
-  flex: 0 0 auto;
-  max-width: min(20rem, 50%);
-  margin: 0;
   font-size: var(--text-sm);
 }
 
 .hero-fact strong {
-  font-size: var(--text-lg);
+  font-size: var(--text-md);
   font-weight: 500;
   letter-spacing: -0.02em;
 }
 
-.hero-back {
-  margin: 0;
+.hero-copy .hero-back {
+  margin: 0 0 calc(12 * var(--u));
+  font-size: var(--text-sm);
+  line-height: var(--leading);
 }
 
 .hero-back a {
   color: #ffffff;
+  line-height: inherit;
   text-decoration: none;
 }
 
@@ -536,8 +600,18 @@ li + li {
   text-decoration: underline;
 }
 
-.hero .badge.mock {
-  vertical-align: middle;
+@media (hover: hover) and (pointer: fine) {
+  .hero,
+  .hero a {
+    cursor: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-piece,
+  .hero-aside {
+    animation: none;
+  }
 }
 
 /* Page regions: the main column carries the task, the side column supports it. */
@@ -1239,14 +1313,17 @@ details > summary + * {
 /* Settings are peers, so group names on the left are the way to scan them. */
 .settings-group {
   display: grid;
-  grid-template-columns: 216px minmax(0, 1fr);
-  gap: 0 var(--space-4);
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: 0 var(--space-3);
+  margin-bottom: var(--space-3);
+  border-radius: var(--radius);
+  background: var(--surface-quiet);
+  padding: var(--space-3);
 }
 
-.settings-group + .settings-group {
-  margin-top: var(--space-2);
-  border-top: 1px solid var(--border);
-  padding-top: var(--space-5);
+.settings-group > :last-child > :last-child,
+.settings-group > .card {
+  margin-bottom: 0;
 }
 
 .sessions > li {
@@ -1330,34 +1407,59 @@ fieldset {
   font-size: var(--text-sm);
 }
 
-/* The screens outside the workspace: one card on the horizon. */
-.sign-in-main {
-  min-height: calc(100vh - 40px);
-  padding-bottom: var(--space-5);
+/* The screens outside the workspace: sky to the bottom, and the next step floating on it. */
+.sky-screen {
+  display: grid;
+  min-height: calc(100svh - 40px); /* the mock-mode banner takes the rest */
+  grid-template-rows: var(--bar) 1fr;
 }
 
-.hero.sign-in-hero {
-  margin: 0 0 -88px;
-  padding-block: clamp(40px, round(7vw, 8px), 96px) 160px;
+.sky-screen > .app-content {
+  display: grid;
+  padding-bottom: 0;
 }
 
-.sign-in-hero .hero-inner {
-  width: min(100%, 560px);
-  margin-inline: auto;
+.sky-screen .hero {
+  --overlap: 0px;
+  --glow: 100%;
+  --pages-y: max(
+    calc(50% + 120 * var(--u)),
+    calc(var(--bar) + 90px + 40 * var(--u) + 0.125 * var(--pages-w))
+  );
+  display: grid;
+  padding-bottom: 40px;
 }
 
-.sign-in-shell {
+.sky-screen .hero-aside {
+  display: flex;
+  width: min(100%, max(20rem, 31cqw), 440px);
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 40px;
+  padding-bottom: 0;
+}
+
+/* In front of the disc that trails the mouse, with the usual cursor: this is a form. */
+.sky-screen-step {
+  --focus: var(--accent-ink);
   position: relative;
-  width: min(100% - 32px, 560px);
-  margin-inline: auto;
+  z-index: 11;
+  width: 100%;
+  margin-top: auto;
+  color: var(--text);
+  cursor: auto;
 }
 
-.sign-in-brand {
-  margin: 0 0 var(--space-3);
+.sky-screen-step .card:last-child {
+  margin-bottom: 0;
 }
 
-.sign-in-shell form > button,
-.sign-in-shell .field > :is(input, select) {
+.hero .sky-screen-step a {
+  cursor: pointer;
+}
+
+.sky-screen-step form > button,
+.sky-screen-step .field > :is(input, select) {
   width: 100%;
 }
 
@@ -1382,16 +1484,9 @@ fieldset {
     --gutter: 16px;
   }
 
-  h1 {
-    font-size: 3.5rem;
-  }
-
-  .hero-copy:has(.hero-back) h1 {
-    font-size: 2.5rem;
-  }
-
   .app-main-column {
     --bar: 136px;
+    --u: min(100cqw / 415, 100svh / 800, 1.15px);
   }
 
   /* Two rows, and it scrolls away: a phone has no height to spare. */
@@ -1432,27 +1527,55 @@ fieldset {
     }
   }
 
-  /* The button moves up beside the heading so tasks start higher on the screen. */
-  .sync-strip h2 {
-    flex: 1;
+  .sky-screen {
+    --bar: 72px;
   }
 
-  .sync-strip > :is(.sync-status, .notice) {
-    order: 1;
-    flex-basis: 100%;
+  .hero {
+    --display-serif: calc(79 * var(--u));
+    --display-sans: calc(70 * var(--u));
+    --pages-w: max(calc(826 * var(--u)), 110cqw);
+    min-height: 0;
+    padding-bottom: calc(var(--overlap) + 0.12 * var(--pages-w));
   }
 
-  .hero-full-bleed {
-    padding-top: calc(var(--bar, 0px) + 24px);
+  .hero-item {
+    --display-serif: calc(50 * var(--u));
+    --display-sans: calc(46 * var(--u));
+  }
+
+  .hero-long {
+    --display-serif: calc(36 * var(--u));
+    --display-sans: calc(34 * var(--u));
   }
 
   .hero-inner {
-    flex-direction: column;
-    align-items: stretch;
+    display: grid;
   }
 
-  .hero-fact {
-    max-width: none;
+  .hero-aside {
+    width: auto;
+    gap: 8px;
+    padding: 0 0 calc(0.03 * var(--pages-w));
+  }
+
+  .sky-screen .hero {
+    padding-bottom: 24px;
+  }
+
+  .sky-screen .hero-inner {
+    grid-template-rows: auto 1fr;
+  }
+
+  .sky-screen .hero-aside {
+    width: min(100%, 440px);
+  }
+
+  /* A phone on its side has room for the words only. */
+  @media (max-height: 480px) {
+    .hero canvas {
+      display: none;
+    }
   }
 }
 
