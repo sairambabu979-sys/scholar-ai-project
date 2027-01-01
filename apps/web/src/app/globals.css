@@ -1,37 +1,41 @@
 :root {
-  /* Black, white and the exact gold of the North Allegheny logo. Every other gold is mixed from it. */
+  /* The gold of the North Allegheny logo. It marks what matters: the next action, and what is due. */
   --brand-gold: #f9a813;
-  --bg: #f2f1ed;
-  --surface: rgba(255, 255, 255, 0.68);
-  /* Glass depth: lead cards sit above the page, quiet cards sit in it. */
-  --surface-lead: rgba(255, 255, 255, 0.9);
-  --surface-quiet: rgba(255, 255, 255, 0.38);
+  --ink: #17242b;
+  /* Daylight, from the horizon up. The top is deep enough to carry white text. */
+  --day-0: #c8e6ff;
+  --day-1: #a3cff0;
+  --day-2: #6faee0;
+  --day-3: #2f7cc4;
+  --day-4: #1a62ac;
+  --sky-1: var(--day-1);
+  --sky-2: var(--day-2);
+  --sky-3: var(--day-3);
+  --sky-4: var(--day-4);
+  --bg: #e9f4fd;
+  /* Lead cards are solid; quiet cards let the sky through. */
+  --surface: #ffffff;
+  --surface-lead: #ffffff;
+  --surface-quiet: color-mix(in srgb, #ffffff 64%, transparent);
   --surface-solid: #ffffff;
-  --surface-raised: rgba(250, 249, 246, 0.76);
-  --text: #1a1a1a;
-  --muted: #5a5a58;
-  --border: rgba(221, 216, 206, 0.75);
+  --text: var(--ink);
+  --muted: #495d6a;
+  --border: #d3e4f0;
+  --control-border: #7594a9;
   --accent: var(--brand-gold);
   --accent-hover: color-mix(in srgb, var(--brand-gold) 85%, #000000);
-  /* The logo's gold is too pale to read on white, so text and focus rings use a darker mix. */
-  --accent-ink: color-mix(in srgb, var(--brand-gold) 50%, #000000);
-  --accent-soft: color-mix(in srgb, var(--brand-gold) 14%, rgba(255, 255, 255, 0.72));
-  --accent-text: #1a1a1a;
-  --danger: #b33030;
-  --warn-bg: color-mix(in srgb, var(--brand-gold) 14%, rgba(255, 255, 255, 0.78));
-  --warn-text: color-mix(in srgb, var(--brand-gold) 40%, #000000);
-  --mock-bg: #1a1a1a;
-  --mock-text: var(--brand-gold);
-  --ok: #2f6a3f;
+  /* Links and focus. Gold is too pale to read on white. */
+  --accent-ink: #14549a;
+  --accent-soft: color-mix(in srgb, var(--brand-gold) 16%, #ffffff);
+  --accent-text: var(--ink);
+  --danger: #b02a30;
+  --warn-bg: color-mix(in srgb, var(--brand-gold) 16%, #ffffff);
+  --warn-text: color-mix(in srgb, var(--brand-gold) 38%, #000000);
+  --ok: #24643c;
   --focus: var(--accent-ink);
-  --glow: rgba(255, 255, 255, 0.3);
-  --glass-blur: 14px;
-  --glass-shadow:
-    0 8px 24px rgba(17, 17, 17, 0.06), 0 0 0 1px rgba(255, 255, 255, 0.25),
-    0 12px 32px color-mix(in srgb, var(--brand-gold) 6%, transparent),
-    inset 0 1px 0 rgba(255, 255, 255, 0.8);
-  --radius: 8px;
-  --control-radius: 8px;
+  --radius: 24px;
+  --control-radius: 12px;
+  --pill: 99px;
   /* 8-point grid: sizes and gaps are multiples of 8px. 4px only ties a line to its own item. */
   --space-1: 8px;
   --space-2: 16px;
@@ -57,30 +61,27 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #121212;
-    --surface: rgba(28, 28, 26, 0.62);
-    --surface-lead: rgba(38, 38, 35, 0.84);
-    --surface-quiet: rgba(28, 28, 26, 0.4);
-    --surface-solid: #1c1c1a;
-    --surface-raised: rgba(35, 35, 33, 0.72);
-    --text: #f2f1ee;
-    --muted: #b8b6af;
-    --border: rgba(88, 86, 78, 0.7);
+    /* The same sky after sunset. */
+    --sky-1: #14304a;
+    --sky-2: #173b5f;
+    --sky-3: #17456f;
+    --sky-4: #113a64;
+    --bg: #0d1a26;
+    --surface: #152737;
+    --surface-lead: #152737;
+    --surface-quiet: color-mix(in srgb, #152737 64%, transparent);
+    --surface-solid: #152737;
+    --text: #eaf3f9;
+    --muted: #a7bcca;
+    --border: #274257;
+    --control-border: #64859c;
     --accent-hover: color-mix(in srgb, var(--brand-gold) 80%, #ffffff);
-    --accent-ink: var(--brand-gold);
-    --accent-soft: color-mix(in srgb, var(--brand-gold) 10%, rgba(24, 22, 17, 0.72));
-    --danger: #ff8f8f;
-    --warn-bg: color-mix(in srgb, var(--brand-gold) 14%, rgba(24, 22, 17, 0.78));
+    --accent-ink: #8cc4f5;
+    --accent-soft: color-mix(in srgb, var(--brand-gold) 14%, #152737);
+    --danger: #ff9a94;
+    --warn-bg: color-mix(in srgb, var(--brand-gold) 14%, #152737);
     --warn-text: color-mix(in srgb, var(--brand-gold) 55%, #ffffff);
-    --mock-bg: #111111;
     --ok: #86d39b;
-    --glow: color-mix(in srgb, var(--brand-gold) 5%, transparent);
-    --glass-blur: 14px;
-    --glass-shadow:
-      0 8px 24px rgba(0, 0, 0, 0.28),
-      0 0 0 1px color-mix(in srgb, var(--brand-gold) 8%, transparent),
-      0 12px 32px color-mix(in srgb, var(--brand-gold) 5%, transparent),
-      inset 0 1px 0 rgba(255, 255, 255, 0.08);
     color-scheme: dark;
   }
 }
@@ -98,33 +99,22 @@ body {
 }
 
 body {
-  background-color: var(--bg);
-  background-image:
-    radial-gradient(
-      900px 500px at 10% -10%,
-      color-mix(in srgb, var(--brand-gold) 18%, transparent),
-      transparent 60%
-    ),
-    radial-gradient(
-      700px 420px at 90% 10%,
-      color-mix(in srgb, var(--brand-gold) 10%, transparent),
-      transparent 60%
-    ),
-    radial-gradient(800px 500px at 50% 100%, rgba(0, 0, 0, 0.04), transparent 70%);
-  background-attachment: fixed;
+  background: var(--bg);
   color: var(--text);
-  font-family:
-    Inter,
-    ui-sans-serif,
-    system-ui,
-    -apple-system,
-    BlinkMacSystemFont,
-    "Segoe UI",
-    sans-serif;
+  font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
   font-size: var(--text-base);
+  letter-spacing: -0.01em;
+  word-spacing: 0.1em;
   /* Real Canvas course codes can be one long word: wrap it instead of widening the page. */
   overflow-wrap: anywhere;
   text-rendering: optimizeLegibility;
+}
+
+/* The front page is one screen, and the mock-mode banner above it takes its height from that. */
+body:has(> [data-landing]) {
+  display: grid;
+  height: 100svh;
+  grid-template-rows: auto minmax(0, 1fr);
 }
 
 a {
@@ -146,8 +136,8 @@ a:hover {
   z-index: 20;
   top: 8px;
   left: -9999px;
-  border-radius: var(--control-radius);
-  background: var(--surface);
+  border-radius: var(--pill);
+  background: var(--surface-solid);
   padding: 8px 16px;
 }
 
@@ -156,46 +146,108 @@ a:hover {
 }
 
 .mock-banner {
-  background: var(--mock-bg);
-  color: var(--mock-text);
+  background: var(--ink);
+  color: #ffffff;
   padding: 8px 16px;
   font-size: var(--text-sm);
   text-align: center;
 }
 
-.app-shell {
-  display: grid;
-  grid-template-columns: 248px minmax(0, 1fr);
+/* Clear glass with a 1px rim that catches the light at both round ends. */
+.glass {
+  position: relative;
+  border-radius: var(--pill);
+  background-color: rgba(255, 255, 255, 0.06);
+  color: #ffffff;
+  backdrop-filter: blur(12px);
+}
+
+.glass::before {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(
+    100deg,
+    rgba(255, 255, 255, 0.75) 0%,
+    rgba(255, 255, 255, 0.12) 22%,
+    rgba(255, 255, 255, 0.12) 78%,
+    rgba(255, 255, 255, 0.75) 100%
+  );
+  padding: 1px;
+  content: "";
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+  pointer-events: none;
+}
+
+.app-main-column {
+  --bar: 96px;
+  container-type: inline-size;
   min-height: 100vh;
 }
 
-.app-sidebar {
+.app-content {
+  position: relative;
+  padding: 0 var(--gutter) 64px;
+}
+
+/* Everything after the header band floats in front of it. */
+.app-content > * {
+  position: relative;
+}
+
+/* Stays at the top while the page scrolls. Clicks between its three parts reach the page. */
+.app-bar {
+  --focus: #ffffff;
   position: sticky;
+  z-index: 3;
   top: 0;
-  z-index: 1;
-  display: flex;
-  height: 100vh;
-  flex-direction: column;
-  gap: 24px;
-  border-top: 4px solid var(--brand-gold);
-  border-right: 1px solid var(--border);
-  background: var(--surface);
-  padding: 24px 16px 16px;
-  backdrop-filter: blur(var(--glass-blur)) saturate(115%);
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(115%);
-  box-shadow: var(--glass-shadow);
+  display: grid;
+  height: var(--bar);
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 16px;
+  padding: 0 var(--gutter);
+  pointer-events: none;
+}
+
+.app-bar > * {
+  pointer-events: auto;
+}
+
+/* It also passes over white cards, so here the glass is tinted enough for white text. */
+.app-bar .glass {
+  background-color: color-mix(
+    in srgb,
+    color-mix(in srgb, #ffffff 5%, var(--sky-4)) 92%,
+    transparent
+  );
 }
 
 .brand {
   display: flex;
+  width: fit-content;
   align-items: center;
   gap: 8px;
-  color: var(--text);
+  color: #ffffff;
   text-decoration: none;
 }
 
 .brand:hover {
-  color: var(--text);
+  color: #ffffff;
+}
+
+.app-bar .brand {
+  border-radius: var(--pill);
+  background: var(--sky-4);
+  padding-right: 16px;
+}
+
+.brand strong {
+  font-size: var(--text-md);
+  font-weight: 500;
+  letter-spacing: -0.03em;
 }
 
 /* The logo's "A" is black, so it sits on white in every theme, as on the district's own site. */
@@ -203,195 +255,74 @@ a:hover {
   width: 88px;
   height: 40px;
   flex: 0 0 auto;
-  border-radius: var(--radius);
+  border-radius: var(--pill);
   background: #ffffff;
-  padding: 4px 8px;
+  padding: 8px 16px;
   object-fit: contain;
 }
 
-.brand-copy {
-  display: grid;
-}
-
-.brand-copy strong {
-  font-size: var(--text-base);
-  letter-spacing: -0.025em;
-}
-
-.brand-copy span,
-.sidebar-footer p span {
-  color: var(--muted);
-  font-size: var(--text-xs);
-}
-
-.sidebar-label {
-  margin: 0 16px -16px;
-  color: var(--muted);
-  font-size: var(--text-xs);
-  font-weight: 600;
-}
-
 .app-nav {
-  display: grid;
-  gap: 8px;
+  display: flex;
+  height: 48px;
+  align-items: center;
+  padding: 0 4px;
 }
 
 .app-nav-link {
-  position: relative;
   display: flex;
-  min-height: var(--control);
+  height: 40px;
   align-items: center;
-  border-radius: var(--control-radius);
-  color: var(--muted);
-  padding: 8px 16px;
-  font-size: var(--text-base);
-  font-weight: 600;
-  text-decoration: none;
-  transition:
-    color 140ms ease,
-    background-color 140ms ease;
-}
-
-.app-nav-minor {
+  border-radius: var(--pill);
+  color: #ffffff;
+  padding: 0 16px;
   font-size: var(--text-sm);
   font-weight: 500;
-}
-
-.app-nav-link:not(.app-nav-minor) + .app-nav-minor {
-  margin-top: var(--space-2);
+  letter-spacing: -0.02em;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 200ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .app-nav-link:hover {
-  background: var(--surface-raised);
-  color: var(--text);
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
 }
 
 .app-nav-link[aria-current="page"] {
-  background: var(--accent-soft);
-  color: var(--text);
-  font-weight: 700;
+  background: #ffffff;
+  color: var(--ink);
 }
 
-.app-nav-link[aria-current="page"]::before {
-  position: absolute;
-  left: 0;
-  width: 4px;
-  height: 24px;
-  border-radius: 0 4px 4px 0;
-  background: var(--accent);
-  content: "";
-}
-
-.sidebar-footer {
+.app-user {
   display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: auto;
-  border-top: 1px solid var(--border);
-  padding: 16px 0 0;
-}
-
-.sidebar-footer-mark {
-  display: grid;
-  width: 32px;
-  height: 32px;
-  flex: 0 0 auto;
-  place-items: center;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  color: var(--accent-ink);
-}
-
-.sidebar-footer p {
-  display: grid;
-  margin: 0;
-  font-size: var(--text-sm);
-}
-
-.app-main-column {
-  container-type: inline-size;
+  height: 48px;
   min-width: 0;
-  position: relative;
-  z-index: 1;
-}
-
-.app-main-column::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background:
-    radial-gradient(
-      700px 320px at 20% 0%,
-      color-mix(in srgb, var(--brand-gold) 10%, transparent),
-      transparent 60%
-    ),
-    radial-gradient(500px 320px at 80% 15%, var(--glow), transparent 60%),
-    radial-gradient(
-      600px 420px at 60% 80%,
-      color-mix(in srgb, var(--brand-gold) 6%, transparent),
-      transparent 70%
-    );
-  z-index: 0;
-}
-
-.app-content {
-  position: relative;
-  z-index: 1;
-  padding: 32px var(--gutter) 64px;
-}
-
-.procedural-bg {
-  position: fixed;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  z-index: 0;
-  pointer-events: none;
-  opacity: 0.9;
-}
-
-.app-topbar {
-  display: flex;
-  min-height: 56px;
-  border-top: 4px solid var(--brand-gold);
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  border-bottom: 1px solid var(--border);
-  background: var(--surface);
-  padding: 0 var(--gutter);
-  backdrop-filter: blur(var(--glass-blur)) saturate(115%);
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(115%);
-  box-shadow: var(--glass-shadow);
+  justify-self: end;
+  gap: 4px;
+  padding: 0 4px 0 20px;
 }
 
-.topbar-caption {
-  color: var(--muted);
-  font-size: var(--text-sm);
-}
-
-.topbar-user {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-left: auto;
-}
-
-.topbar-user button.secondary {
-  border-color: transparent;
-  background: transparent;
-  color: var(--muted);
-  font-size: var(--text-sm);
-}
-
-.topbar-name {
-  max-width: 224px;
+.app-user-name {
   overflow: hidden;
   font-size: var(--text-sm);
-  font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.app-user button.secondary {
+  --control: 40px;
+  border-color: transparent;
+  background: transparent;
+  color: #ffffff;
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+.app-user button.secondary:hover:not(:disabled) {
+  border-color: transparent;
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
 }
 
 .bg-control {
@@ -452,25 +383,27 @@ a:hover {
 /* Type roles, each a clear step below the last: page, section, item, detail. */
 h1 {
   margin: 0;
-  font-size: var(--text-3xl);
-  font-weight: 740;
-  letter-spacing: -0.03em;
+  font-family: var(--font-serif), serif;
+  font-size: clamp(3.5rem, 8cqi, 6.5rem);
+  font-style: italic;
+  font-weight: 400;
+  letter-spacing: -0.045em;
   text-wrap: balance;
 }
 
 h2 {
   margin: 0 0 var(--space-2);
   font-size: var(--text-xl);
-  font-weight: 700;
-  letter-spacing: -0.02em;
+  font-weight: 600;
+  letter-spacing: -0.035em;
   text-wrap: balance;
 }
 
 h3 {
   margin: 0 0 var(--space-1);
   font-size: var(--text-md);
-  font-weight: 680;
-  letter-spacing: -0.01em;
+  font-weight: 600;
+  letter-spacing: -0.025em;
 }
 
 h4,
@@ -478,7 +411,7 @@ h5,
 h6 {
   margin: 0 0 var(--space-1);
   font-size: var(--text-base);
-  font-weight: 680;
+  font-weight: 600;
 }
 
 h5,
@@ -491,8 +424,12 @@ h6 {
 }
 
 /* Large type needs less air between its lines. */
-:is(h1, h2, .hero-fact strong) {
+:is(h2, .hero-fact strong) {
   --leading: round(up, 1.2em, 8px);
+}
+
+h1 {
+  --leading: 0.95;
 }
 
 p {
@@ -521,78 +458,69 @@ li + li {
   margin-top: 8px;
 }
 
+/* Sky: deep behind the title, fading to the page at the horizon, where the first cards float. */
 .hero-full-bleed {
-  margin: -32px calc(-1 * var(--gutter)) 32px;
-  padding: 40px var(--gutter);
-  background:
-    radial-gradient(
-      600px 240px at 15% 20%,
-      color-mix(in srgb, var(--brand-gold) 22%, transparent),
-      transparent 60%
-    ),
-    radial-gradient(
-      500px 220px at 85% 30%,
-      color-mix(in srgb, var(--brand-gold) 12%, transparent),
-      transparent 65%
-    ),
-    linear-gradient(135deg, #111111 0%, #1f1d18 55%, #2a2416 100%);
-  color: #f5f3ee;
-  --focus: var(--brand-gold);
-  border-bottom: 4px solid var(--brand-gold);
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.12);
+  --focus: #ffffff;
+  margin: calc(-1 * var(--bar, 0px)) calc(-1 * var(--gutter)) -88px;
+  padding: calc(var(--bar, 0px) + 40px) var(--gutter) 160px;
+  background: linear-gradient(
+    to top,
+    var(--bg) 0,
+    var(--sky-1) 48px,
+    var(--sky-2) 88px,
+    var(--sky-3) 128px,
+    var(--sky-4) 240px
+  );
+  color: #ffffff;
 }
 
 .hero-inner {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
-  gap: 24px 48px;
+  gap: 24px 64px;
 }
 
 .hero-copy {
   display: grid;
   min-width: 0;
-  gap: 8px;
+  gap: 16px;
 }
 
-.hero h1 {
-  color: #ffffff;
+/* A title the student or a teacher wrote can be long. */
+.hero-copy:has(.hero-back) h1 {
+  font-size: clamp(2.75rem, 5.4cqi, 4.5rem);
 }
 
 .hero-subhead {
   margin: 0;
-  color: #d8d3c8;
-  font-size: var(--text-md);
+  font-size: var(--text-lg);
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  text-wrap: pretty;
 }
 
-.hero-subhead strong {
-  color: #ffffff;
-}
-
-.hero-subhead .hero-overdue {
-  color: #ffb3ab;
+/* Marked the way a student would mark it. */
+.hero-overdue {
+  border-radius: 6px 3px 7px 4px;
+  background: var(--brand-gold);
+  color: var(--ink);
+  padding: 2px 8px;
+  font-weight: 600;
 }
 
 .hero-fact {
   display: grid;
   flex: 0 0 auto;
-  max-width: min(24rem, 50%);
+  max-width: min(20rem, 50%);
   margin: 0;
-  border-left: 1px solid color-mix(in srgb, var(--brand-gold) 35%, transparent);
-  color: #d8d3c8;
-  padding-left: var(--space-3);
   font-size: var(--text-sm);
 }
 
 .hero-fact strong {
-  color: #ffffff;
   font-size: var(--text-lg);
-  font-weight: 680;
-}
-
-.hero-fact-label {
-  color: var(--brand-gold);
-  font-weight: 600;
+  font-weight: 500;
+  letter-spacing: -0.02em;
 }
 
 .hero-back {
@@ -600,12 +528,11 @@ li + li {
 }
 
 .hero-back a {
-  color: var(--brand-gold);
+  color: #ffffff;
   text-decoration: none;
 }
 
 .hero-back a:hover {
-  color: #ffffff;
   text-decoration: underline;
 }
 
@@ -637,11 +564,8 @@ li + li {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface-lead);
-  padding: 24px;
+  padding: 32px;
   container-type: inline-size;
-  box-shadow: var(--glass-shadow);
-  backdrop-filter: blur(var(--glass-blur)) saturate(115%);
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(115%);
 }
 
 .card > :last-child {
@@ -650,16 +574,15 @@ li + li {
 
 .card-quiet {
   margin-bottom: var(--space-2);
+  border-color: transparent;
   background: var(--surface-quiet);
-  padding: var(--space-2);
-  box-shadow: none;
+  padding: var(--space-3);
 }
 
 .card-quiet h2 {
   margin-bottom: 8px;
-  font-size: var(--text-base);
-  font-weight: 680;
-  letter-spacing: 0;
+  font-size: var(--text-md);
+  letter-spacing: -0.025em;
 }
 
 .muted {
@@ -774,14 +697,16 @@ button,
   align-items: center;
   justify-content: center;
   border: 1px solid var(--accent);
-  border-radius: var(--control-radius);
+  border-radius: var(--pill);
   background: var(--accent);
   color: var(--accent-text);
-  /* 8px and 16px once the border is counted, so one line of text fills --control exactly. */
-  padding: 7px 15px;
+  /* 8px and 24px once the border is counted, so one line of text fills --control exactly. */
+  padding: 7px 23px;
   font-family: inherit;
   font-size: var(--text-base);
-  font-weight: 650;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  word-spacing: 0.1em;
   text-decoration: none;
   cursor: pointer;
   transition:
@@ -799,7 +724,7 @@ button:hover:not(:disabled),
 
 button.secondary,
 .button.secondary {
-  border-color: var(--border);
+  border-color: var(--control-border);
   background: var(--surface);
   color: var(--text);
 }
@@ -835,7 +760,7 @@ select,
 textarea {
   max-width: 100%;
   min-height: var(--control);
-  border: 1px solid var(--border);
+  border: 1px solid var(--control-border);
   border-radius: var(--control-radius);
   background: var(--surface-solid);
   color: var(--text);
@@ -848,7 +773,7 @@ textarea {
 input:focus,
 select:focus,
 textarea:focus {
-  border-color: var(--accent);
+  border-color: var(--accent-ink);
 }
 
 textarea {
@@ -963,8 +888,6 @@ fieldset > div + div {
   background: var(--warn-bg);
   color: var(--warn-text);
   padding: var(--space-2);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
 }
 
 /* Only the browser knows its timezone, so this appears after the page does. It comes last and floats
@@ -973,8 +896,6 @@ fieldset > div + div {
   width: fit-content;
   gap: 8px 16px;
   margin: 32px auto 0;
-  /* Solid, because it passes over other text. */
-  background: linear-gradient(var(--warn-bg), var(--warn-bg)), var(--surface-solid);
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.12);
 }
 
@@ -996,6 +917,8 @@ fieldset > div + div {
    narrowing the page. */
 html:has(.app-shell) {
   scrollbar-gutter: stable;
+  /* Whatever Tab moves to stops below the menu, not behind it. */
+  scroll-padding-top: 104px;
 }
 
 .error {
@@ -1012,7 +935,7 @@ html:has(.app-shell) {
   max-width: 100%;
   align-items: center;
   border: 1px solid var(--border);
-  border-radius: var(--control-radius);
+  border-radius: var(--pill);
   color: var(--muted);
   padding: 0 8px;
   font-size: var(--text-xs);
@@ -1113,7 +1036,7 @@ html:has(.app-shell) {
 }
 
 .task-due[data-tone="today"] strong {
-  color: var(--accent-ink);
+  color: var(--warn-text);
 }
 
 .task-due[data-tone="none"] strong {
@@ -1234,8 +1157,7 @@ details > summary + * {
 
 /* Urgency tints the whole section, and only while something is in it. */
 .bucket-overdue:not([data-empty]) {
-  border-color: color-mix(in srgb, var(--danger) 45%, var(--border));
-  background: color-mix(in srgb, var(--danger) 6%, var(--surface-lead));
+  border-color: color-mix(in srgb, var(--danger) 30%, var(--border));
 }
 
 .bucket-overdue:not([data-empty]) :is(h2, .count) {
@@ -1244,7 +1166,7 @@ details > summary + * {
 
 .bucket-today:not([data-empty]) {
   border-color: color-mix(in srgb, var(--accent) 60%, var(--border));
-  background: color-mix(in srgb, var(--brand-gold) 11%, var(--surface-lead));
+  background: var(--accent-soft);
 }
 
 :is(.bucket-overdue, .bucket-today) .task-title {
@@ -1408,16 +1330,15 @@ fieldset {
   font-size: var(--text-sm);
 }
 
+/* The screens outside the workspace: one card on the horizon. */
 .sign-in-main {
   min-height: calc(100vh - 40px);
+  padding-bottom: var(--space-5);
 }
 
-/* No page gutter to bleed out of here, at any width. */
 .hero.sign-in-hero {
-  position: relative;
-  z-index: 1;
-  margin: 0 0 var(--space-4);
-  padding-block: clamp(32px, round(6vw, 8px), 64px) 40px;
+  margin: 0 0 -88px;
+  padding-block: clamp(40px, round(7vw, 8px), 96px) 160px;
 }
 
 .sign-in-hero .hero-inner {
@@ -1427,15 +1348,12 @@ fieldset {
 
 .sign-in-shell {
   position: relative;
-  z-index: 1;
   width: min(100% - 32px, 560px);
   margin-inline: auto;
 }
 
 .sign-in-brand {
-  margin: 0 0 var(--space-2);
-  color: #ffffff;
-  font-size: var(--text-md);
+  margin: 0 0 var(--space-3);
 }
 
 .sign-in-shell form > button,
@@ -1465,63 +1383,53 @@ fieldset {
   }
 
   h1 {
-    font-size: var(--text-2xl);
+    font-size: 3.5rem;
   }
 
-  .app-shell {
-    display: block;
+  .hero-copy:has(.hero-back) h1 {
+    font-size: 2.5rem;
   }
 
-  .app-sidebar {
+  .app-main-column {
+    --bar: 136px;
+  }
+
+  /* Two rows, and it scrolls away: a phone has no height to spare. */
+  .app-bar {
     position: relative;
-    height: auto;
-    gap: 16px;
-    border-right: 0;
-    border-bottom: 1px solid var(--border);
-    padding: 16px 16px 8px;
+    height: var(--bar);
+    grid-template-columns: auto minmax(0, 1fr);
+    align-content: center;
+    gap: 12px 8px;
   }
 
-  .sidebar-label,
-  .sidebar-footer {
-    display: none;
+  html:has(.app-shell) {
+    scroll-padding-top: 0;
   }
 
   .app-nav {
-    display: flex;
-    gap: 8px;
-    margin: 0 -8px;
-    overflow-x: auto;
-    scrollbar-width: thin;
+    order: 1;
+    justify-content: space-between;
+    grid-column: 1 / -1;
   }
 
   .app-nav-link {
-    flex: 0 0 auto;
-    padding: 8px;
-    white-space: nowrap;
+    padding: 0 12px;
   }
 
-  .app-nav-link[aria-current="page"]::before {
-    top: auto;
-    right: 8px;
-    bottom: 0;
-    left: 8px;
-    width: auto;
-    height: 4px;
-    border-radius: 4px 4px 0 0;
+  .app-user {
+    padding-left: 16px;
   }
 
-  .app-nav-link:not(.app-nav-minor) + .app-nav-minor {
-    margin-top: 0;
-  }
+  /* No room beside the logo; Settings shows who is signed in. */
+  @media (max-width: 560px) {
+    .app-user {
+      padding-left: 4px;
+    }
 
-  .app-topbar {
-    min-height: 48px;
-    padding: 0 0 0 16px;
-    border-top: 0;
-  }
-
-  .topbar-caption {
-    display: none;
+    .app-user-name {
+      display: none;
+    }
   }
 
   /* The button moves up beside the heading so tasks start higher on the screen. */
@@ -1534,18 +1442,8 @@ fieldset {
     flex-basis: 100%;
   }
 
-  .topbar-user {
-    flex: 1;
-    justify-content: space-between;
-  }
-
-  .app-content {
-    padding-block: 24px 48px;
-  }
-
   .hero-full-bleed {
-    margin-block: -24px 24px;
-    padding-block: 32px;
+    padding-top: calc(var(--bar, 0px) + 24px);
   }
 
   .hero-inner {
@@ -1555,9 +1453,6 @@ fieldset {
 
   .hero-fact {
     max-width: none;
-    border-top: 1px solid color-mix(in srgb, var(--brand-gold) 35%, transparent);
-    border-left: 0;
-    padding: 16px 0 0;
   }
 }
 
@@ -1571,7 +1466,12 @@ fieldset {
   }
 
   .card {
-    padding: 16px;
+    border-radius: 20px;
+    padding: 20px;
+  }
+
+  .card-quiet {
+    padding: 16px 20px;
   }
 
   .mode-row {

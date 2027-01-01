@@ -1,11 +1,13 @@
 "use client";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { apiFetch, waitForJob } from "./api-client";
 
 type ConnectResult =
   | { kind: "connected"; integrationId: string; jobId: string }
   | { kind: "redirect"; authorizationUrl: string };
+
+const noopSubscribe = () => () => {};
 
 /**
  * Starts a provider connection. Mock connections sync immediately; live ones navigate to the
@@ -22,6 +24,12 @@ export function ConnectButton(props: {
   const router = useRouter();
   const [status, setStatus] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // A click before React is ready would be lost without a word, so wait for it.
+  const hydrated = useSyncExternalStore(
+    noopSubscribe,
+    () => true,
+    () => false,
+  );
 
   async function connect() {
     setBusy(true);
@@ -59,7 +67,7 @@ export function ConnectButton(props: {
         type="button"
         className={props.secondary ? "secondary" : undefined}
         onClick={connect}
-        disabled={busy}
+        disabled={busy || !hydrated}
       >
         {props.label}
       </button>

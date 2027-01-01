@@ -1,6 +1,5 @@
 "use client";
 import { useEffect, useState } from "react";
-import { ProceduralBackground } from "@/components/procedural-background";
 import { SchoolLogo } from "@/components/school-logo";
 
 const PAGE_FAILED = {
@@ -35,7 +34,6 @@ export default function ErrorPage({ retry }: { retry: () => void }) {
 
   return (
     <main id="main" className="sign-in-main">
-      <ProceduralBackground />
       <section className="hero hero-full-bleed sign-in-hero" aria-label="Problem">
         <div className="hero-inner">
           <div className="hero-copy">

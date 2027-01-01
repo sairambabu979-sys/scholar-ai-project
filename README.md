@@ -63,6 +63,11 @@ that cite your material, flashcards and a practice quiz. The study schedule is c
 your weekly availability, handles daylight-saving changes, and never reaches the test. Practice
 answers stay on your computer.
 
+**Design** — signed out, `/` is a full-screen front page whose floating class pages get marked up
+as the mouse moves over them; every other page shares its sky, glass menu and type. Fonts and
+artwork are served by the app itself. To change the artwork, replace `pages-plain.webp` and
+`pages-marked.webp` in `apps/web/src/components/landing/` with another pair that lines up exactly.
+
 All four capabilities of plan v2 are built. What remains is yours: the last smoke-test steps,
 each course's AI mode, and your weekly study availability. See
 [`docs/PROVIDER_ACCESS.md`](docs/PROVIDER_ACCESS.md) for the external prerequisites.

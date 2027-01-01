@@ -2,20 +2,14 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-
-const links = [
-  { href: "/dashboard", label: "Dashboard" },
-  { href: "/study", label: "Test prep" },
-  { href: "/onboarding", label: "Setup", minor: true },
-  { href: "/settings", label: "Settings", minor: true },
-];
+import { NAV_LINKS } from "./nav-links";
 
 export function AppNavigation() {
   const pathname = usePathname();
 
   return (
-    <nav className="app-nav" aria-label="Main">
-      {links.map(({ href, label, minor }) => {
+    <nav className="app-nav glass" aria-label="Main">
+      {NAV_LINKS.map(({ href, label }) => {
         const active =
           pathname === href ||
           (href === "/dashboard" && pathname.startsWith("/tasks/")) ||
@@ -24,7 +18,7 @@ export function AppNavigation() {
           <Link
             key={href}
             href={href}
-            className={minor ? "app-nav-link app-nav-minor" : "app-nav-link"}
+            className="app-nav-link"
             aria-current={active ? "page" : undefined}
           >
             {label}

@@ -3,7 +3,6 @@ import { DEMO_USERS } from "@scholar/db";
 import { getSessionUser } from "@/lib/session";
 import { serverEnv } from "@/lib/server-env";
 import { SignInForm } from "@/components/sign-in-form";
-import { ProceduralBackground } from "@/components/procedural-background";
 import { SchoolLogo } from "@/components/school-logo";
 
 export const dynamic = "force-dynamic";
@@ -14,7 +13,6 @@ export default async function SignInPage() {
   const demo = env.integrationsMode === "mock" && !env.isProduction;
   return (
     <main id="main" className="sign-in-main">
-      <ProceduralBackground />
       <section className="hero hero-full-bleed sign-in-hero" aria-label="Sign in">
         <div className="hero-inner">
           <div className="hero-copy">

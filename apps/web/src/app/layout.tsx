@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { sans, serif } from "./fonts";
 import "./globals.css";
 import { serverEnv } from "@/lib/server-env";
 
@@ -15,7 +16,7 @@ export const dynamic = "force-dynamic";
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   const env = serverEnv();
   return (
-    <html lang="en">
+    <html lang="en" className={`${sans.variable} ${serif.variable}`}>
       <body>
         <a className="skip-link" href="#main">
           Skip to content
