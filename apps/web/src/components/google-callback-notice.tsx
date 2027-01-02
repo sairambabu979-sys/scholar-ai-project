@@ -12,7 +12,7 @@ const REASONS: Record<string, string> = {
   different_account:
     "Another Google account is already connected. Disconnect it in Settings before connecting a different one.",
   missing_refresh_token:
-    "Google did not provide long-lived access, so background sync would stop. Remove Scholar AI's access in your Google Account, then connect again.",
+    "Google did not provide long-lived access, so background sync would stop. Remove this app's access in your Google Account (Google lists it under the app name from your Google Cloud project), then connect again.",
   not_configured: "Google Tasks connection is not configured on this server.",
   provider_error: "Google reported an error during consent. Try again.",
   invalid_request: "The response from Google was incomplete. Try again.",
@@ -41,11 +41,11 @@ const DISCONNECTED: Record<string, string> = {
   revoked:
     "Disconnected. Stored credentials were erased and Google confirmed the access was revoked.",
   failed:
-    "Disconnected and stored credentials erased, but Google did not confirm revocation. To be sure, remove Scholar AI under Third-party access in your Google Account.",
+    "Disconnected and stored credentials erased, but Google did not confirm revocation. To be sure, remove this app under Third-party access in your Google Account. Google lists it under the app name from your Google Cloud project.",
   no_credentials: "Disconnected. No stored credentials remained to revoke.",
   not_applicable: "Disconnected. (Mock connection: nothing was stored at Google.)",
   token_kept_by_owner:
-    "Canvas disconnected. Scholar AI no longer uses your token, but the token itself still exists: delete it in Canvas (Account → Settings → Approved integrations) and remove CANVAS_ACCESS_TOKEN from .env.local.",
+    "Canvas disconnected. DoMyDamnHW no longer uses your token, but the token itself still exists: delete it in Canvas (Account → Settings → Approved integrations) and remove CANVAS_ACCESS_TOKEN from .env.local.",
 };
 
 export function DisconnectNotice({ outcome }: { outcome?: string }) {

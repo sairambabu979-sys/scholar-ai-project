@@ -127,7 +127,7 @@ export interface AppEnv {
 export class ConfigError extends Error {
   readonly issues: string[];
   constructor(issues: string[]) {
-    super(`Invalid Scholar AI configuration:\n - ${issues.join("\n - ")}`);
+    super(`Invalid DoMyDamnHW configuration:\n - ${issues.join("\n - ")}`);
     this.name = "ConfigError";
     this.issues = issues;
   }
@@ -225,7 +225,7 @@ export function parseEnv(raw: Record<string, string | undefined>): ParsedEnv {
   }
   if (!isLoopbackHost(appUrl.hostname)) {
     warnings.push(
-      `APP_URL host ${appUrl.hostname} is not a loopback address; Scholar AI is meant to run on your own machine`,
+      `APP_URL host ${appUrl.hostname} is not a loopback address; DoMyDamnHW is meant to run on your own machine`,
     );
   }
 

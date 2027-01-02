@@ -1,17 +1,19 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
-import { getProfile, getTaskContext, listAssignmentsForMatching } from "@scholar/db";
+import { getTaskContext, listAssignmentsForMatching } from "@scholar/db";
 import {
   DEADLINE_SOURCE_LABEL,
   effectiveDeadline,
   formatDateOnly,
   formatInstant,
+  localDate,
 } from "@scholar/domain";
 import { AI_DATA_USE_NOTICE, getTaskAssistance } from "@scholar/services";
 import { requirePageUser } from "@/lib/session";
 import { db } from "@/lib/db";
 import { aiAvailability, linkCandidates } from "@/lib/services";
+import { dueInWords } from "@/lib/when";
+import { Hero } from "@/components/hero";
 import { AssistancePanel } from "@/components/assistance-panel";
 import { AssignmentPicker, ConfirmLinkButton, UnlinkButton } from "@/components/task-link-actions";
 import { ManualContextForm } from "@/components/manual-context-form";
@@ -30,62 +32,53 @@ export default async function TaskPage(props: { params: Promise<{ id: string }> 
   const user = await requirePageUser();
   const { id } = await props.params;
   if (!z.uuid().safeParse(id).success) notFound();
-  const [profile, ctx] = await Promise.all([
-    getProfile(db(), user.id),
-    getTaskContext(db(), user.id, id),
-  ]);
-  if (!ctx || !profile) notFound();
-  const tz = profile.timezone;
+  const ctx = await getTaskContext(db(), user.id, id);
+  if (!ctx) notFound();
   const a =
     ctx.link?.assignment && ctx.link.assignment.integration.status !== "disconnected"
       ? ctx.link.assignment
       : null;
-  const deadline = effectiveDeadline(
-    {
-      manualDueAt: ctx.manualContext?.dueAt,
-      manualDueDate: ctx.manualContext?.dueDate,
-      canvasDueAt: a?.available ? a.dueAt : null,
-      googleDueDate: ctx.dueDate,
-    },
-    tz,
-  );
-  const candidates = a ? null : await linkCandidates(user.id, ctx.id, tz);
+  const deadline = effectiveDeadline({
+    manualDueAt: ctx.manualContext?.dueAt,
+    manualDueDate: ctx.manualContext?.dueDate,
+    canvasDueAt: a?.available ? a.dueAt : null,
+    googleDueDate: ctx.dueDate,
+  });
+  const candidates = a ? null : await linkCandidates(user.id, ctx.id);
   const allAssignments =
     a || !candidates?.canvasConnected ? [] : await listAssignmentsForMatching(db(), user.id);
   const rubric = (a?.rubric as Array<{ description: string; points: number | null }> | null) ?? [];
   const assistance = await getTaskAssistance(
     { db: db(), now: new Date(), ai: aiAvailability() },
-    { userId: user.id, taskId: ctx.id, timeZone: tz },
+    { userId: user.id, taskId: ctx.id },
   );
 
   return (
     <>
-      <section className="hero hero-full-bleed" aria-label="Task overview">
-        <div className="hero-inner">
-          <div className="hero-copy">
-            <p className="small hero-back">
-              <Link href="/dashboard">← Dashboard</Link>
-            </p>
-            <h1 data-testid="task-title">{ctx.title || "(untitled)"}</h1>
-          </div>
-          {deadline ? (
-            <p className="hero-fact" data-testid="effective-deadline">
-              <span className="hero-fact-label">Deadline</span>
-              <strong>
-                {deadline.instant
-                  ? formatInstant(deadline.instant, tz)
-                  : formatDateOnly(deadline.date)}
-              </strong>
-              <span>from {DEADLINE_SOURCE_LABEL[deadline.source]}</span>
-            </p>
-          ) : (
-            <p className="hero-fact">
-              <span className="hero-fact-label">Deadline</span>
-              <span>No deadline from any source.</span>
-            </p>
-          )}
-        </div>
-      </section>
+      <Hero
+        label="Task overview"
+        title={ctx.title || "(untitled)"}
+        titleTestId="task-title"
+        now={`${
+          ctx.status === "completed"
+            ? "Completed"
+            : deadline
+              ? dueInWords(localDate(new Date()), deadline.date)
+              : "No due date"
+        }.`}
+        back={{ href: "/dashboard", label: "Dashboard" }}
+      >
+        {deadline ? (
+          <p className="hero-fact" data-testid="effective-deadline">
+            <strong>
+              {deadline.instant ? formatInstant(deadline.instant) : formatDateOnly(deadline.date)}
+            </strong>
+            <span>from {DEADLINE_SOURCE_LABEL[deadline.source]}</span>
+          </p>
+        ) : (
+          <p className="hero-fact">No deadline from any source.</p>
+        )}
+      </Hero>
 
       {deadline && deadline.conflicts.length > 0 ? (
         <p className="notice" data-testid="deadline-conflict">
@@ -117,25 +110,25 @@ export default async function TaskPage(props: { params: Promise<{ id: string }> 
                 </div>
                 {a.isQuiz ? (
                   <p className="notice small" data-testid="quiz-notice">
-                    This is a quiz or test. Scholar AI shows its details for planning only and never
+                    This is a quiz or test. DoMyDamnHW shows its details for planning only and never
                     opens, starts or answers quizzes.
                   </p>
                 ) : null}
                 <dl className="facts">
                   <div>
                     <dt>Due</dt>
-                    <dd>{a.dueAt ? formatInstant(a.dueAt, tz) : "no due date"}</dd>
+                    <dd>{a.dueAt ? formatInstant(a.dueAt) : "no due date"}</dd>
                   </div>
                   {a.unlockAt ? (
                     <div>
                       <dt>Opens</dt>
-                      <dd>{formatInstant(a.unlockAt, tz)}</dd>
+                      <dd>{formatInstant(a.unlockAt)}</dd>
                     </div>
                   ) : null}
                   {a.lockAt ? (
                     <div>
                       <dt>Closes</dt>
-                      <dd>{formatInstant(a.lockAt, tz)}</dd>
+                      <dd>{formatInstant(a.lockAt)}</dd>
                     </div>
                   ) : null}
                   {a.pointsPossible !== null ? (
@@ -224,7 +217,7 @@ export default async function TaskPage(props: { params: Promise<{ id: string }> 
                         <div className="task-title">{c.assignment.title}</div>
                         {c.assignment.dueAt ? (
                           <div className="task-due">
-                            <strong>due {formatInstant(new Date(c.assignment.dueAt), tz)}</strong>
+                            <strong>due {formatInstant(new Date(c.assignment.dueAt))}</strong>
                           </div>
                         ) : null}
                         <div className="small muted">
@@ -307,12 +300,7 @@ export default async function TaskPage(props: { params: Promise<{ id: string }> 
           </section>
 
           {assistance ? (
-            <AssistancePanel
-              taskId={ctx.id}
-              view={assistance}
-              notice={AI_DATA_USE_NOTICE}
-              timeZone={tz}
-            />
+            <AssistancePanel taskId={ctx.id} view={assistance} notice={AI_DATA_USE_NOTICE} />
           ) : null}
         </div>
         <div className="side">
@@ -329,7 +317,7 @@ export default async function TaskPage(props: { params: Promise<{ id: string }> 
                 <div>
                   <dt>Canvas</dt>
                   <dd className={deadline?.source === "canvas" ? undefined : "muted"}>
-                    {a.dueAt ? formatInstant(a.dueAt, tz) : "none"}
+                    {a.dueAt ? formatInstant(a.dueAt) : "none"}
                   </dd>
                 </div>
               ) : null}
@@ -338,7 +326,7 @@ export default async function TaskPage(props: { params: Promise<{ id: string }> 
                   <dt>Your override</dt>
                   <dd className={deadline?.source === "manual" ? undefined : "muted"}>
                     {ctx.manualContext.dueAt
-                      ? formatInstant(ctx.manualContext.dueAt, tz)
+                      ? formatInstant(ctx.manualContext.dueAt)
                       : ctx.manualContext.dueDate
                         ? formatDateOnly(ctx.manualContext.dueDate)
                         : "none"}

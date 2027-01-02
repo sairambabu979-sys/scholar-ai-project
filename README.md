@@ -1,9 +1,12 @@
-# Scholar AI
+# DoMyDamnHW
 
 A personal, approval-first study assistant for one student, running on their own computer.
 It reads Google Tasks and Canvas (read-only), helps with assignments only after the student
 approves each request, and builds test-prep study packs. It never writes to Canvas or Google
 Tasks.
+
+The site was called Scholar AI until January 2027. The repository, packages, database, plan and the
+prompts sent to the AI keep that name.
 
 **Set it up:** [`docs/LOCAL_SETUP.md`](docs/LOCAL_SETUP.md) — then run `npm run doctor`.
 
@@ -12,7 +15,7 @@ Tasks.
 
 ## Current status
 
-**Phase 1 (mock mode)** — demo sign-in → timezone → connect the _mock_ Google Tasks adapter →
+**Phase 1 (mock mode)** — demo sign-in → connect the _mock_ Google Tasks adapter →
 choose lists → background worker imports tasks → dashboard (overdue / today / next 7 days /
 later / no date / completed) with sync freshness, manual sync and disconnect. Durable Postgres
 job queue and worker. Strict configuration validation.
@@ -56,12 +59,18 @@ only** (default: outlines, source lists from your course pages, feedback on your
 exactly what will be sent — including which course pages — and waits for your approval; with
 the mock provider no model is called.
 
-**Phase 8 (test prep)** — Scholar AI suggests upcoming tests from Canvas quizzes and calendar
+**Phase 8 (test prep)** — DoMyDamnHW suggests upcoming tests from Canvas quizzes and calendar
 events and from Google tasks; you confirm the test and its date (or say you don't know it),
 pick the course pages and notes to study from, and approve a study pack: concept explanations
 that cite your material, flashcards and a practice quiz. The study schedule is computed from
 your weekly availability, handles daylight-saving changes, and never reaches the test. Practice
 answers stay on your computer.
+
+**Design** — every page opens on a daylight sky with its name in large type, what is true right now
+("4 overdue."), and floating class pages that get marked up as the mouse moves over them. Signed
+out, `/` is a full screen of it. There is one bright look and no dark mode. Fonts and artwork are
+served by the app itself. To change the artwork, replace `pages-plain.webp` and `pages-marked.webp`
+in `apps/web/src/components/sky/` with another pair that lines up exactly.
 
 All four capabilities of plan v2 are built. What remains is yours: the last smoke-test steps,
 each course's AI mode, and your weekly study availability. See

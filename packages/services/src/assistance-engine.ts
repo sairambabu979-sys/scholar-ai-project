@@ -144,9 +144,9 @@ export function aiAvailabilityFromEnv(
 export const AI_DATA_USE_NOTICE_VERSION = "2026-11-24.v1";
 
 export const AI_DATA_USE_NOTICE = [
-  "When you approve an assistance request, Scholar AI sends only the sources listed on that request — the task, the confirmed assignment details, your own context or pasted work, and your assistance policy — to the configured AI provider (Anthropic's Claude API in live mode).",
+  "When you approve an assistance request, DoMyDamnHW sends only the sources listed on that request — the task, the confirmed assignment details, your own context or pasted work, and your assistance policy — to the configured AI provider (Anthropic's Claude API in live mode).",
   "It never sends passwords, sign-in tokens, other tasks, or other courses' material.",
-  "The provider's data retention depends on the deployment's account settings; Scholar AI makes no zero-retention claim.",
+  "The provider's data retention depends on the deployment's account settings; DoMyDamnHW makes no zero-retention claim.",
   "You can withdraw this permission at any time in Settings; approved requests that have not started will then not run.",
 ];
 

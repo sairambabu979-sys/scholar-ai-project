@@ -131,7 +131,7 @@ These are gates the owner completes; local fixtures never count as passing them.
    Google client, the token encryption key, and (optionally) the Canvas token.
 2. `npm run db:migrate`, then `npm run dev` and `npm run worker:dev`. The web server binds to
    `127.0.0.1` only.
-3. Sign in with Google, choose a timezone and weekly study availability, connect Google Tasks,
+3. Sign in with Google, choose your weekly study availability, connect Google Tasks,
    choose lists, and (if configured) see Canvas courses import.
 4. Set each course's mode (default "outline only") and the AI data-use permission.
 
@@ -182,9 +182,9 @@ Changing a course's mode invalidates its open requests, as policy changes do in 
    - flashcards (front, back, source reference);
    - a practice quiz with an answer and explanation per question, labelled practice;
    - a study schedule: blocks from today up to the test, using the owner's weekly availability
-     and timezone (DST-aware). **No block may fall on or after the test date and time.** With
-     no test date the plan is unscheduled; with no available time before the test the schedule
-     says so instead of inventing time.
+     and the computer's clock (DST-aware). **No block may fall on or after the test date and
+     time.** With no test date the plan is unscheduled; with no available time before the test the
+     schedule says so instead of inventing time.
 5. Practice answers can be recorded locally so the owner can see which topics they missed. This
    never changes Canvas or Google Tasks.
 
@@ -402,3 +402,5 @@ credential leaving the machine except to the provider it belongs to.
 4. **Open-quiz rule:** kept; no course mode overrides it.
 5. **School policy on personal Canvas tokens:** the school allows them (confirmed by the owner,
    December 13, 2026). Development and tests keep using the fake Canvas.
+6. **Timezone (January 1, 2027):** not asked for, shown or saved. Dates and times follow the
+   computer's own clock.

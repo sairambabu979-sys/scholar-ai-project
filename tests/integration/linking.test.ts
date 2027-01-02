@@ -11,8 +11,8 @@ import {
 import {
   effectiveDeadline,
   extractCanvasAssignmentRefs,
+  localDate,
   rankCandidates,
-  todayInTimeZone,
 } from "@scholar/domain";
 import {
   buildMockGoogleTasksDataset,
@@ -36,7 +36,7 @@ afterAll(() => db.$disconnect());
 beforeEach(() => resetDatabase(db));
 
 async function student(email: string, opts: { canvas?: boolean } = { canvas: true }) {
-  const user = await createUser(db, email, "America/New_York");
+  const user = await createUser(db, email);
   const clock = new FixedClock("2026-11-04T15:00:00.000Z");
   const tasks = await createMockIntegration(db, user.id);
   const client = new MockGoogleTasksClient(buildMockGoogleTasksDataset("2026-11-04"), { clock });
@@ -73,7 +73,7 @@ async function student(email: string, opts: { canvas?: boolean } = { canvas: tru
         courseName: a.course.name,
         courseCode: a.course.courseCode,
         courseExternalId: a.course.externalId,
-        dueDate: a.dueAt ? todayInTimeZone(a.dueAt, "America/New_York") : null,
+        dueDate: a.dueAt ? localDate(a.dueAt) : null,
         available: a.available,
       })),
       extractCanvasAssignmentRefs(`${t.title}\n${t.notes ?? ""}`, origins),
@@ -135,10 +135,10 @@ describe("task ↔ assignment linking", () => {
       expectedTaskVersion: essay.versionHash,
     });
     const view = (await listDashboardTasks(db, s.user.id)).find((x) => x.id === essay.id)!;
-    const d = effectiveDeadline(
-      { canvasDueAt: view.link!.assignment.dueAt, googleDueDate: view.dueDate },
-      "America/New_York",
-    )!;
+    const d = effectiveDeadline({
+      canvasDueAt: view.link!.assignment.dueAt,
+      googleDueDate: view.dueDate,
+    })!;
     expect(d).toMatchObject({ source: "canvas", date: "2026-11-10" });
     expect(d.conflicts).toEqual([{ source: "google", date: "2026-11-09" }]);
   });
@@ -199,10 +199,10 @@ describe("task ↔ assignment linking", () => {
       dueDate: "2026-11-07",
     });
     expect(
-      effectiveDeadline(
-        { manualDueDate: view.manualContext!.dueDate, googleDueDate: view.dueDate },
-        "UTC",
-      )!.source,
+      effectiveDeadline({
+        manualDueDate: view.manualContext!.dueDate,
+        googleDueDate: view.dueDate,
+      })!.source,
     ).toBe("manual");
   });
 

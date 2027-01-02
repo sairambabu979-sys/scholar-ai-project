@@ -13,7 +13,7 @@ beforeEach(() => resetDatabase(db));
 
 describe("Canvas sync (mock adapter)", () => {
   it("imports the student's courses and assignments with student-effective dates", async () => {
-    const user = await createUser(db, "c1@scholar.example", "America/New_York");
+    const user = await createUser(db, "c1@scholar.example");
     const h = await mockCanvas(db, user.id);
     const r = await runCanvasSync(h.deps, h.input);
     expect(r).toMatchObject({ status: "succeeded", courses: 4, assignmentsFetched: 9 });

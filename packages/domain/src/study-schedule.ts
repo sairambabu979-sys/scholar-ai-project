@@ -4,14 +4,14 @@
  *
  * Rules the schedule cannot break:
  *  - no block ends after the schedule limit: the test's start time, or — when only the date is
- *    known — the start of the test day in the owner's timezone;
+ *    known — the start of the test day;
  *  - no block starts before "now";
  *  - an unknown test date gives an unscheduled plan, and no available time gives an empty
  *    schedule with a reason, never invented time;
- *  - local times are converted with the owner's timezone on each date, so DST changes move
- *    blocks correctly (a nonexistent local time moves forward; a repeated one takes the first).
+ *  - times of day follow this computer's clock on each date, so DST changes move blocks
+ *    correctly (a nonexistent local time moves forward; a repeated one takes the first).
  */
-import { addDays, isValidDateOnly, todayInTimeZone, type DateOnly } from "./dates.ts";
+import { addDays, isValidDateOnly, localDate, type DateOnly } from "./dates.ts";
 
 export const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
 export type Weekday = (typeof WEEKDAYS)[number];
@@ -94,74 +94,30 @@ export function parseAvailability(
 export const hasAvailability = (a: WeeklyAvailability) => WEEKDAYS.some((d) => a[d].length > 0);
 
 // ---------------------------------------------------------------------------------------
-// Timezone arithmetic
+// Local time (this computer's clock)
 // ---------------------------------------------------------------------------------------
 
-const formatters = new Map<string, Intl.DateTimeFormat>();
-function formatterFor(tz: string) {
-  let f = formatters.get(tz);
-  if (!f) {
-    f = new Intl.DateTimeFormat("en-US", {
-      timeZone: tz,
-      hourCycle: "h23",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-      second: "2-digit",
-    });
-    formatters.set(tz, f);
-  }
-  return f;
-}
-
-/** Offset of `tz` from UTC at an instant, in milliseconds (local = utc + offset). */
-export function timeZoneOffsetMs(instant: Date, tz: string): number {
-  const parts = formatterFor(tz).formatToParts(instant);
-  const get = (t: string) => Number(parts.find((p) => p.type === t)!.value);
-  const asUtc = Date.UTC(
-    get("year"),
-    get("month") - 1,
-    get("day"),
-    get("hour"),
-    get("minute"),
-    get("second"),
-  );
-  return asUtc - Math.floor(instant.getTime() / 1000) * 1000;
-}
-
 /**
- * The instant at which the local wall-clock time `date` + `minutes` occurs in `tz`. A time that
- * does not exist (spring-forward gap) moves forward by the gap; a time that occurs twice
- * (fall-back overlap) takes the earlier instant.
+ * The instant at which the local wall-clock time `date` + `minutes` occurs. A time that does
+ * not exist (spring-forward gap) moves forward by the gap; a time that occurs twice (fall-back
+ * overlap) takes the earlier instant. Both are how JavaScript's own `Date` is specified.
  */
-export function zonedTimeToInstant(date: DateOnly, minutes: number, tz: string): Date {
+export function localTimeToInstant(date: DateOnly, minutes: number): Date {
   const [y, m, d] = date.split("-").map(Number) as [number, number, number];
-  const naive = Date.UTC(y, m - 1, d, Math.floor(minutes / 60), minutes % 60);
-  const before = timeZoneOffsetMs(new Date(naive - 12 * 3_600_000), tz);
-  const after = timeZoneOffsetMs(new Date(naive + 12 * 3_600_000), tz);
-  const valid = [naive - before, naive - after].filter(
-    (t) => timeZoneOffsetMs(new Date(t), tz) === naive - t,
-  );
-  if (valid.length > 0) return new Date(Math.min(...valid));
-  return new Date(naive - before); // in a gap: the same wall time read with the old offset
+  return new Date(y, m - 1, d, 0, minutes);
 }
 
 const DATETIME_LOCAL = /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})(?::\d{2})?$/;
 
-/** Format an instant as `YYYY-MM-DDTHH:mm` for `<input type="datetime-local">` in `tz`. */
-export function instantToTimeZoneInput(instant: Date, tz: string): string {
-  const parts = formatterFor(tz).formatToParts(instant);
-  const get = (t: string) => parts.find((p) => p.type === t)!.value;
-  return `${get("year")}-${get("month")}-${get("day")}T${get("hour")}:${get("minute")}`;
+/** Format an instant as `YYYY-MM-DDTHH:mm` for `<input type="datetime-local">`. */
+export function instantToLocalInput(instant: Date): string {
+  const hour = instant.getHours().toString().padStart(2, "0");
+  const minute = instant.getMinutes().toString().padStart(2, "0");
+  return `${localDate(instant)}T${hour}:${minute}`;
 }
 
-/**
- * Parse a `<input type="datetime-local">` value (`YYYY-MM-DDTHH:mm`) in `tz` into a UTC
- * instant, using the same DST rules as `zonedTimeToInstant`. Returns null when invalid.
- */
-export function timeZoneInputToInstant(value: string, tz: string): Date | null {
+/** Parse a `<input type="datetime-local">` value (`YYYY-MM-DDTHH:mm`). Null when invalid. */
+export function localInputToInstant(value: string): Date | null {
   const m = DATETIME_LOCAL.exec(value.trim());
   if (!m) return null;
   const date = m[1]!;
@@ -169,7 +125,7 @@ export function timeZoneInputToInstant(value: string, tz: string): Date | null {
   const hour = Number(m[2]);
   const minute = Number(m[3]);
   if (hour > 23 || minute > 59) return null;
-  return zonedTimeToInstant(date, hour * 60 + minute, tz);
+  return localTimeToInstant(date, hour * 60 + minute);
 }
 
 const WEEKDAY_OF_UTC_DAY: Weekday[] = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"].map(
@@ -192,9 +148,9 @@ export type TestDate =
   { kind: "instant"; at: Date } | { kind: "date"; date: DateOnly } | { kind: "unknown" };
 
 /** The instant no study block may reach. Date-only tests: the start of that day, locally. */
-export function scheduleLimitFor(test: TestDate, tz: string): Date | null {
+export function scheduleLimitFor(test: TestDate): Date | null {
   if (test.kind === "instant") return test.at;
-  if (test.kind === "date") return zonedTimeToInstant(test.date, 0, tz);
+  if (test.kind === "date") return localTimeToInstant(test.date, 0);
   return null;
 }
 
@@ -215,7 +171,6 @@ export type ScheduleResult =
 
 export interface ScheduleInput {
   now: Date;
-  timeZone: string;
   availability: WeeklyAvailability;
   test: TestDate;
   topics: string[];
@@ -233,21 +188,20 @@ export const MAX_HORIZON_DAYS = 180;
 /** Every available block between now and the limit, in time order. */
 export function availableBlocks(input: {
   now: Date;
-  timeZone: string;
   availability: WeeklyAvailability;
   limit: Date;
   blockMinutes: number;
   minBlockMinutes: number;
 }): Array<{ startsAt: Date; endsAt: Date }> {
   const out: Array<{ startsAt: Date; endsAt: Date }> = [];
-  const today = todayInTimeZone(input.now, input.timeZone);
+  const today = localDate(input.now);
   for (let i = 0; i <= MAX_HORIZON_DAYS; i++) {
     const day = addDays(today, i);
-    if (zonedTimeToInstant(day, 0, input.timeZone).getTime() >= input.limit.getTime()) break;
+    if (localTimeToInstant(day, 0).getTime() >= input.limit.getTime()) break;
     for (const w of input.availability[weekdayOf(day)]) {
-      let start = zonedTimeToInstant(day, minutesOf(w.start), input.timeZone).getTime();
+      let start = localTimeToInstant(day, minutesOf(w.start)).getTime();
       const windowEnd = Math.min(
-        zonedTimeToInstant(day, minutesOf(w.end), input.timeZone).getTime(),
+        localTimeToInstant(day, minutesOf(w.end)).getTime(),
         input.limit.getTime(),
       );
       start = Math.max(start, Math.ceil(input.now.getTime() / 300_000) * 300_000);
@@ -278,7 +232,7 @@ export function sessionFocuses(topics: string[], count: number): string[] {
 }
 
 export function computeStudySchedule(input: ScheduleInput): ScheduleResult {
-  const limit = scheduleLimitFor(input.test, input.timeZone);
+  const limit = scheduleLimitFor(input.test);
   if (!limit)
     return {
       status: "unscheduled",
@@ -298,7 +252,6 @@ export function computeStudySchedule(input: ScheduleInput): ScheduleResult {
   const blockMinutes = input.blockMinutes ?? DEFAULT_BLOCK_MINUTES;
   const all = availableBlocks({
     now: input.now,
-    timeZone: input.timeZone,
     availability: input.availability,
     limit,
     blockMinutes,

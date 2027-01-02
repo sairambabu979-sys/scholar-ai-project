@@ -1,0 +1,366 @@
+/*
+ * The front page. It is drawn at 1440 × 900 (415 × 900 on phones) and everything scales from one
+ * design pixel, --u, which also shrinks on short screens so nothing is cut off. Small text stops
+ * shrinking at a readable size. Daylight in both colour schemes.
+ */
+.hero {
+  position: relative;
+  grid-row: 2;
+  min-height: 0;
+  container-type: size;
+}
+
+.stage {
+  --u: min(100cqw / 1440, 100cqh / 820);
+  --edge: calc(28 * var(--u));
+  --display-serif: calc(184 * var(--u));
+  --display-sans: calc(170 * var(--u));
+  --body-size: max(0.9375rem, calc(20 * var(--u)));
+  --body-leading: 1.1;
+  --small: max(0.875rem, calc(18 * var(--u)));
+  --link: max(0.8125rem, calc(14 * var(--u)));
+  --focus: #ffffff;
+  /* The pages sit a little below the middle, and always clear of the headline: white text needs the sky. */
+  --pages-w: max(calc(1482 * var(--u)), 102.92cqw);
+  --pages-y: max(calc(50% + 92.5 * var(--u)), calc(387 * var(--u) + 0.075 * var(--pages-w)));
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: radial-gradient(
+    ellipse 145% 100% at 50% 100%,
+    var(--day-0) 0%,
+    var(--day-1) 22%,
+    var(--day-2) 42%,
+    var(--day-3) 58%,
+    var(--day-4) 86%
+  );
+  color: #ffffff;
+  font-weight: 500;
+}
+
+/* The app gives every line its own 8px-grid leading; this page sets its own. */
+.stage * {
+  line-height: 1;
+}
+
+.stage p {
+  max-width: none;
+  margin: 0;
+}
+
+/* Top row */
+.top {
+  position: absolute;
+  top: var(--edge);
+  right: var(--edge);
+  left: var(--edge);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  opacity: 0;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: calc(12 * var(--u));
+  color: inherit;
+  font-size: var(--small);
+  letter-spacing: -0.03em;
+  text-decoration: none;
+}
+
+.pill {
+  display: flex;
+  height: max(2.5rem, calc(50 * var(--u)));
+  align-items: center;
+  gap: calc(31 * var(--u));
+  border-radius: 99px;
+  padding: 0 calc(28 * var(--u));
+}
+
+.link {
+  color: inherit;
+  font-size: var(--link);
+  letter-spacing: -0.02em;
+  text-decoration: none;
+  transition: opacity 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.link:hover {
+  color: inherit;
+  opacity: 0.6;
+}
+
+.signIn {
+  display: flex;
+  height: max(2.5rem, calc(50 * var(--u)));
+  align-items: center;
+  border-radius: 99px;
+  color: inherit;
+  padding: 0 calc(24 * var(--u));
+  font-size: var(--link);
+  letter-spacing: -0.02em;
+  text-decoration: none;
+  transition: background-color 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.brand:hover,
+.signIn:hover {
+  color: inherit;
+}
+
+.signIn:hover {
+  background-color: rgba(255, 255, 255, 0.15);
+}
+
+/* Headline: boxes run from cap height to baseline, so the offsets below are optical. */
+.headline {
+  position: absolute;
+  top: calc(114.5 * var(--u));
+  left: var(--edge);
+  display: flex;
+  flex-direction: column;
+  gap: calc(8 * var(--u));
+  color: #ffffff;
+  font-weight: 400;
+}
+
+.line {
+  display: block;
+  letter-spacing: -0.06em;
+  white-space: nowrap;
+  text-box: trim-both cap alphabetic;
+}
+
+.serif {
+  font-family: var(--font-serif), serif;
+  font-size: var(--display-serif);
+  font-style: italic;
+}
+
+.sans {
+  font-family: var(--font-sans), sans-serif;
+  font-size: var(--display-sans);
+  font-style: normal;
+}
+
+.char {
+  display: inline-block;
+  white-space: pre;
+  opacity: 0;
+}
+
+.lead,
+.action p {
+  font-size: var(--body-size);
+  letter-spacing: -0.02em;
+  line-height: var(--body-leading);
+  text-box: trim-both cap alphabetic;
+}
+
+.stage .lead {
+  position: absolute;
+  top: calc(162 * var(--u));
+  right: calc(34 * var(--u));
+  width: calc(319 * var(--u));
+  opacity: 0;
+}
+
+/* The sky is pale down here, so text turns to ink. */
+.action {
+  --focus: var(--ink);
+  position: absolute;
+  right: var(--edge);
+  bottom: calc(89 * var(--u));
+  display: flex;
+  width: calc(325 * var(--u));
+  flex-direction: column;
+  align-items: flex-start;
+  gap: calc(28 * var(--u));
+  color: var(--ink);
+}
+
+.action p {
+  opacity: 0;
+}
+
+.cta {
+  display: inline-flex;
+  min-width: calc(207 * var(--u));
+  height: max(3rem, calc(61 * var(--u)));
+  align-items: center;
+  justify-content: center;
+  border-radius: 99px;
+  background: var(--brand-gold);
+  color: var(--ink);
+  padding: 0 calc(32 * var(--u));
+  font-size: var(--small);
+  letter-spacing: -0.04em;
+  text-decoration: none;
+  opacity: 0;
+  transition: scale 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.cta:hover {
+  color: var(--ink);
+  scale: 1.03;
+}
+
+.foot {
+  position: absolute;
+  right: var(--edge);
+  bottom: var(--edge);
+  left: var(--edge);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--ink);
+  font-size: var(--small);
+  font-weight: 400;
+  letter-spacing: -0.03em;
+  opacity: 0;
+}
+
+.foot p {
+  display: flex;
+  align-items: center;
+  gap: calc(12 * var(--u));
+}
+
+.dot {
+  display: grid;
+  width: calc(33 * var(--u));
+  height: calc(33 * var(--u));
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 50%;
+  background: #ffffff;
+}
+
+.dot svg {
+  width: calc(18 * var(--u));
+  height: calc(18 * var(--u));
+  fill: none;
+  stroke: #000000;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.4;
+}
+
+.withTouch {
+  display: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .stage,
+  .stage a {
+    cursor: none;
+  }
+}
+
+/* No mouse to paint with: the pages are already marked up, so say something else. */
+@media (hover: none) {
+  .withMouse {
+    display: none;
+  }
+
+  .withTouch {
+    display: inline;
+  }
+}
+
+@supports not (text-box: trim-both cap alphabetic) {
+  .serif {
+    margin: -0.12em 0 -0.16em;
+  }
+
+  .sans {
+    margin: -0.14em 0;
+  }
+
+  .lead,
+  .action p {
+    margin-block: calc(var(--body-size) * (0.36 - var(--body-leading) / 2));
+  }
+}
+
+@media (max-width: 1023px) {
+  .stage {
+    --u: min(100cqw / 415, 100cqh / 800);
+    --edge: calc(20 * var(--u));
+    --display-serif: calc(79.3 * var(--u));
+    --display-sans: calc(73.2 * var(--u));
+    --body-size: max(0.875rem, calc(16 * var(--u)));
+    --body-leading: 1.25;
+    --small: max(0.875rem, calc(16 * var(--u)));
+    --link: max(0.875rem, calc(16 * var(--u)));
+    --pages-w: max(calc(826 * var(--u)), 110cqw);
+    --pages-y: calc(50% + 15 * var(--u));
+    background: radial-gradient(
+      ellipse 263% 100% at 50% 100%,
+      var(--day-0) 0%,
+      var(--day-1) 15.9%,
+      var(--day-2) 31.8%,
+      var(--day-3) 50%,
+      var(--day-4) 74%
+    );
+  }
+
+  .top {
+    top: calc(47 * var(--u));
+  }
+
+  .pill {
+    display: none;
+  }
+
+  .signIn {
+    height: max(2.75rem, calc(43 * var(--u)));
+    background-color: rgba(255, 255, 255, 0.15);
+    padding: 0 calc(20 * var(--u));
+  }
+
+  .opening {
+    position: absolute;
+    top: calc(126.7 * var(--u));
+    right: var(--edge);
+    left: var(--edge);
+    display: flex;
+    flex-direction: column;
+    gap: calc(28 * var(--u));
+  }
+
+  .headline,
+  .stage .lead {
+    position: static;
+    width: auto;
+  }
+
+  .action {
+    bottom: calc(98 * var(--u));
+    left: var(--edge);
+    width: auto;
+    align-items: stretch;
+  }
+}
+
+/* A phone on its side has room for the words only. */
+@media (max-width: 1023px) and (max-height: 480px) {
+  .stage canvas {
+    display: none;
+  }
+
+  .top {
+    top: 12px;
+  }
+
+  .opening {
+    top: 76px;
+    gap: 16px;
+  }
+
+  .action {
+    align-items: flex-start;
+  }
+}

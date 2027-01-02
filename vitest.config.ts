@@ -4,6 +4,9 @@ import { defineConfig } from "vitest/config";
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 
+// The app follows the computer's clock, and GitHub's computers run in UTC.
+process.env.TZ = "America/New_York";
+
 export default defineConfig({
   test: {
     projects: [

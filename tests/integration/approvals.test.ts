@@ -32,7 +32,7 @@ import {
   type ScriptStep,
 } from "@scholar/testing";
 import { resetDatabase, testDb } from "../support/db-helpers.ts";
-import { assistanceStudent, mockAi, TZ, worker } from "../support/assistance-fixtures.ts";
+import { assistanceStudent, mockAi, worker } from "../support/assistance-fixtures.ts";
 
 const db = testDb();
 afterAll(() => db.$disconnect());
@@ -59,7 +59,6 @@ async function propose(
       taskId: opts.taskId ?? s.lab.id,
       action: opts.action ?? "assignment.outline",
       parameters: opts.parameters as never,
-      timeZone: TZ,
     },
   );
 }
@@ -84,7 +83,6 @@ async function decide(
       decision: opts.decision ?? "approve",
       expectedHash,
       idempotencyKey: opts.key ?? randomUUID(),
-      timeZone: TZ,
     },
   );
 }
@@ -390,14 +388,12 @@ describe("source and policy drift (A11)", () => {
       userId: s.user.id,
       payload: { ...payload, version: "proposal-payload.v1" as never },
       now: s.clock.now(),
-      timeZone: TZ,
     });
     expect(reason).toBe("payload_version_retired");
     const explain = await sourceDriftReason(db, {
       userId: s.user.id,
       payload: { ...payload, action: "assignment.explain" as never },
       now: s.clock.now(),
-      timeZone: TZ,
     });
     expect(explain).toBe("payload_version_retired");
   });
@@ -560,7 +556,7 @@ describe("consent and configuration", () => {
     expect(complete.ok ? null : [complete.status, complete.code, complete.message]).toEqual([
       422,
       "invalid_request",
-      "Scholar AI never changes Google Tasks.",
+      "DoMyDamnHW never changes Google Tasks.",
     ]);
     const explain = await propose(s, { action: "assignment.explain" });
     expect(explain.ok ? null : [explain.status, explain.code]).toEqual([422, "invalid_request"]);

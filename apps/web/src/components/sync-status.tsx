@@ -15,7 +15,7 @@ const ERROR_HELP: Record<string, string> = {
     "Google no longer accepts the stored permission. While your Google OAuth app is in Testing, Google expires it about every 7 days; it also ends if you revoke access. Reconnect Google Tasks.",
   google_insufficient_scope: "The stored permission does not include Tasks read access. Reconnect.",
   no_credentials: "No stored permission was found. Reconnect.",
-  google_rate_limited: "Google is rate limiting requests; Scholar AI will retry automatically.",
+  google_rate_limited: "Google is rate limiting requests; DoMyDamnHW will retry automatically.",
   mock_integration_in_live_mode:
     "This is a mock connection, which cannot run in live mode. Connect Google Tasks instead.",
   live_integration_in_mock_mode:
@@ -25,21 +25,20 @@ const ERROR_HELP: Record<string, string> = {
   canvas_token_rejected:
     "Canvas rejected your access token (expired, deleted or mistyped). Create a new token, replace CANVAS_ACCESS_TOKEN in .env.local and restart.",
   canvas_write_refused:
-    "Scholar AI blocked a non-read request to Canvas before it was sent. Nothing changed in Canvas.",
+    "DoMyDamnHW blocked a non-read request to Canvas before it was sent. Nothing changed in Canvas.",
   canvas_endpoint_not_allowed:
-    "Scholar AI blocked a Canvas request outside its read-only list before it was sent.",
+    "DoMyDamnHW blocked a Canvas request outside its read-only list before it was sent.",
   canvas_not_configured:
     "Canvas is not set up in .env.local (CANVAS_BASE_URL and CANVAS_ACCESS_TOKEN).",
-  canvas_throttled: "Canvas is rate limiting requests; Scholar AI will retry automatically.",
+  canvas_throttled: "Canvas is rate limiting requests; DoMyDamnHW will retry automatically.",
   canvas_foreign_url_refused:
-    "Canvas returned a link to another host, which Scholar AI refuses to follow.",
+    "Canvas returned a link to another host, which DoMyDamnHW refuses to follow.",
   canvas_url_policy: "The Canvas host resolved to a disallowed network address; nothing was sent.",
   canvas_origin_mismatch:
     "This Canvas connection is for a different school address than the one configured. Reconnect.",
 };
 
 export function SyncStatus(props: {
-  timezone: string;
   mode: "mock" | "live";
   provider?: "google_tasks" | "canvas";
   status: string;
@@ -49,7 +48,7 @@ export function SyncStatus(props: {
   lastErrorCode: string | null;
   activeJobStatus?: string | null;
 }) {
-  const fmt = (d: Date | null) => (d ? formatInstant(d, props.timezone) : "never");
+  const fmt = (d: Date | null) => (d ? formatInstant(d) : "never");
   const warn =
     props.freshness === "stale" || props.freshness === "failing" || props.status !== "active";
   const state =

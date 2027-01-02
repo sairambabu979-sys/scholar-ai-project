@@ -3,19 +3,20 @@
 Selected 2026-11-04 from the npm registry. All versions are pinned exactly (`.npmrc`
 `save-exact=true`) and locked in `package-lock.json`.
 
-| Component                        | Version                             | Notes                                                                                                                                 |
-| -------------------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| Node.js                          | 22 LTS (`>=22.12`; 24 also allowed) | `.nvmrc` = 22                                                                                                                         |
-| PostgreSQL                       | 16                                  | `infra/compose.yml` uses `postgres:16-alpine`                                                                                         |
-| Next.js                          | 16.4.5                              | App Router, Turbopack. `agentRules: false` stops it writing `AGENTS.md`                                                               |
-| React / React DOM                | 19.3.1                              |                                                                                                                                       |
-| TypeScript                       | 6.0.3                               | Not 7.x: typescript-eslint 8.72 supports `<6.1` only                                                                                  |
-| Prisma ORM / client / adapter-pg | 7.10.1                              | `prisma` `latest` tag pointed at an 8.0 RC, so the stable 7.10.1 is pinned. Prisma 7 requires `prisma.config.ts` and a driver adapter |
-| Better Auth                      | 1.7.17                              | Maintained session/auth library (Prisma adapter, Google provider, CSRF/origin checks, rate limits)                                    |
-| Zod                              | 4.6.7                               |                                                                                                                                       |
-| Vitest                           | 5.1.0                               | Projects: `unit`, `integration`                                                                                                       |
-| Playwright                       | 1.63.0                              | Matches the browsers preinstalled in the build container; CI installs its own                                                         |
-| ESLint                           | 9.39.5 (maintenance line)           | 10.x not yet supported by all Next lint plugins                                                                                       |
+| Component                        | Version                             | Notes                                                                                                                                                                |
+| -------------------------------- | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Node.js                          | 22 LTS (`>=22.12`; 24 also allowed) | `.nvmrc` = 22                                                                                                                                                        |
+| PostgreSQL                       | 16                                  | `infra/compose.yml` uses `postgres:16-alpine`                                                                                                                        |
+| Next.js                          | 16.4.5                              | App Router, Turbopack. `agentRules: false` stops it writing `AGENTS.md`                                                                                              |
+| React / React DOM                | 19.3.1                              |                                                                                                                                                                      |
+| TypeScript                       | 6.0.3                               | Not 7.x: typescript-eslint 8.72 supports `<6.1` only                                                                                                                 |
+| Prisma ORM / client / adapter-pg | 7.10.1                              | `prisma` `latest` tag pointed at an 8.0 RC, so the stable 7.10.1 is pinned. Prisma 7 requires `prisma.config.ts` and a driver adapter                                |
+| Better Auth                      | 1.7.17                              | Maintained session/auth library (Prisma adapter, Google provider, CSRF/origin checks, rate limits)                                                                   |
+| GSAP                             | 3.15.1                              | Entrance of the front page and the floating pages, standard no-charge licence. Instrument Sans and Instrument Serif are self-hosted (OFL, licences beside the files) |
+| Zod                              | 4.6.7                               |                                                                                                                                                                      |
+| Vitest                           | 5.1.0                               | Projects: `unit`, `integration`                                                                                                                                      |
+| Playwright                       | 1.63.0                              | Matches the browsers preinstalled in the build container; CI installs its own                                                                                        |
+| ESLint                           | 9.39.5 (maintenance line)           | 10.x not yet supported by all Next lint plugins                                                                                                                      |
 
 ## Known advisories
 

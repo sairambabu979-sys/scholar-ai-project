@@ -1,47 +1,52 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
-import { getProfile } from "@scholar/db";
+import { daysBetween, localDate } from "@scholar/domain";
 import { AI_DATA_USE_NOTICE, getTestDetail, hasAiConsent } from "@scholar/services";
 import { requirePageUser } from "@/lib/session";
 import { db } from "@/lib/db";
 import { aiAvailability } from "@/lib/services";
+import { testDay } from "@/lib/when";
+import { Hero } from "@/components/hero";
 import { EditTestForm, StudyRequestForm } from "@/components/study";
 import { AutoRefresh, ConsentForm, ProposalCard } from "@/components/assistance-panel";
 
 export const dynamic = "force-dynamic";
 
+function countdown(days: number | null): string {
+  if (days === null) return "No date yet.";
+  if (days < 0) return "It’s over.";
+  if (days === 0) return "It’s today.";
+  return days === 1 ? "Tomorrow." : `In ${days} days.`;
+}
+
 export default async function TestPage(props: { params: Promise<{ id: string }> }) {
   const user = await requirePageUser();
   const { id } = await props.params;
   if (!z.uuid().safeParse(id).success) notFound();
-  const profile = await getProfile(db(), user.id);
-  const tz = profile?.timezone ?? "UTC";
-  const detail = await getTestDetail(db(), { userId: user.id, testId: id, timeZone: tz });
+  const detail = await getTestDetail(db(), { userId: user.id, testId: id });
   if (!detail) notFound();
   const { test, material, proposals } = detail;
+  const day = testDay(test.date);
   const ai = aiAvailability();
   const consent = await hasAiConsent(db(), user.id);
   const inFlight = proposals.some((p) => p.status === "approved" || p.status === "executing");
   return (
     <>
       <AutoRefresh active={inFlight} />
-      <section className="hero hero-full-bleed" aria-label="Test overview">
-        <div className="hero-inner">
-          <div className="hero-copy">
-            <p className="small hero-back">
-              <Link href="/study">← Test prep</Link>
-            </p>
-            <h1 data-testid="test-title">{test.title}</h1>
-            <p className="hero-subhead">{test.course ? test.course.name : "No course"}</p>
-          </div>
-          <p className="hero-fact" data-testid="test-date">
-            <span className="hero-fact-label">Test date</span>
-            <strong>{test.dateLabel}</strong>
-            {test.topics.length ? <span>Topics: {test.topics.join(", ")}</span> : null}
-          </p>
-        </div>
-      </section>
+      <Hero
+        label="Test overview"
+        title={test.title}
+        titleTestId="test-title"
+        now={countdown(day === null ? null : daysBetween(localDate(new Date()), day))}
+        back={{ href: "/study", label: "Test prep" }}
+      >
+        <p className="hero-lead">{test.course ? test.course.name : "No course"}</p>
+        <p className="hero-fact" data-testid="test-date">
+          <strong>{test.dateLabel}</strong>
+          {test.topics.length ? <span>Topics: {test.topics.join(", ")}</span> : null}
+        </p>
+      </Hero>
       <div className="split">
         <section className="card stack" aria-labelledby="pack-heading" data-testid="study-panel">
           <h2 id="pack-heading">
@@ -86,7 +91,7 @@ export default async function TestPage(props: { params: Promise<{ id: string }> 
         <div className="side">
           <section className="card card-quiet stack" aria-labelledby="details-heading">
             <h2 id="details-heading">Test details</h2>
-            <EditTestForm testId={test.id} date={test.date} topics={test.topics} timeZone={tz} />
+            <EditTestForm testId={test.id} date={test.date} topics={test.topics} />
           </section>
         </div>
       </div>

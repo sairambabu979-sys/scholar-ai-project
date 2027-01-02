@@ -22,7 +22,6 @@ export function DashboardBuckets(props: {
   sections: Section[];
   groups: Record<DashboardBucket, DashboardTask[]>;
   today: DateOnly;
-  timeZone: string;
   children: React.ReactNode;
 }) {
   const [limit, setLimit] = useState<LimitValue>("5");
@@ -60,7 +59,7 @@ export function DashboardBuckets(props: {
               <>
                 <ul className="task-list">
                   {visible.map((t) => (
-                    <TaskItem key={t.id} task={t} today={props.today} timeZone={props.timeZone} />
+                    <TaskItem key={t.id} task={t} today={props.today} />
                   ))}
                 </ul>
                 {items.length > cap ? (
@@ -83,7 +82,7 @@ export function DashboardBuckets(props: {
   }
 
   return (
-    <>
+    <div className="split dashboard-split">
       <div className="card card-quiet dashboard-toolbar">
         {props.children}
         <label className="bg-control" htmlFor="tasks-per-section">
@@ -105,12 +104,8 @@ export function DashboardBuckets(props: {
           </select>
         </label>
       </div>
-      <div className="split">
-        <div>{props.sections.filter((s) => LEADS.includes(s.key)).map(bucket)}</div>
-        <div className="side">
-          {props.sections.filter((s) => !LEADS.includes(s.key)).map(bucket)}
-        </div>
-      </div>
-    </>
+      <div>{props.sections.filter((s) => LEADS.includes(s.key)).map(bucket)}</div>
+      <div className="side">{props.sections.filter((s) => !LEADS.includes(s.key)).map(bucket)}</div>
+    </div>
   );
 }

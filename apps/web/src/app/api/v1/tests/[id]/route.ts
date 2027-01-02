@@ -3,7 +3,6 @@ import { systemClock } from "@scholar/domain";
 import { getTestDetail, updateTest } from "@scholar/services";
 import { apiRoute, jsonData, notFound, outcomeResponse, parseId, readJson } from "@/lib/api";
 import { db } from "@/lib/db";
-import { userTimeZone } from "@/lib/services";
 import { testDateSchema, topicsSchema } from "../schemas";
 
 export const dynamic = "force-dynamic";
@@ -13,7 +12,6 @@ export const GET = apiRoute<{ id: string }>({}, async ({ user, requestId }, para
   const detail = await getTestDetail(db(), {
     userId: user.id,
     testId: parseId(params.id),
-    timeZone: await userTimeZone(user.id),
   });
   if (!detail) throw notFound();
   return jsonData(detail, requestId);

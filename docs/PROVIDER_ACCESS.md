@@ -52,7 +52,7 @@ this.
 ### Canvas — personal access token (implemented in Phase 6; live read verified 2026-12-29)
 
 A personal token carries the owner's full Canvas permissions, so read-only is enforced by
-Scholar AI's transport (`packages/integrations/src/canvas/read-only.ts`): any method other than
+DoMyDamnHW's transport (`packages/integrations/src/canvas/read-only.ts`): any method other than
 `GET`, any request body, any host other than `CANVAS_BASE_URL`, any endpoint outside this list,
 and the parameters `_method`, `access_token` and `include[]=read_status` are refused before a
 request is sent. Redirects are refused; pagination links are re-checked before the token is

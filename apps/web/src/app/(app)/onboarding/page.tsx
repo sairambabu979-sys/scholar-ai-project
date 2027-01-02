@@ -1,7 +1,6 @@
-import { listTimeZones } from "@scholar/domain";
 import { requirePageUser } from "@/lib/session";
 import { loadAccountState } from "@/lib/account-state";
-import { TimezoneForm } from "@/components/timezone-form";
+import { Hero } from "@/components/hero";
 import { GoogleTasksConnection } from "@/components/google-tasks-connection";
 import { GoogleCallbackNotice } from "@/components/google-callback-notice";
 import { CanvasConnection } from "@/components/canvas-connection";
@@ -14,35 +13,20 @@ export default async function OnboardingPage(props: {
 }) {
   const user = await requirePageUser();
   const state = await loadAccountState(user.id);
-  const { profile, activeGoogle } = state;
+  const { activeGoogle } = state;
   const { google, reason } = await props.searchParams;
   const hasSelection = Boolean(activeGoogle?.taskLists.some((l) => l.selected));
 
   return (
     <>
-      <section className="hero hero-full-bleed" aria-label="Setup overview">
-        <div className="hero-inner">
-          <div className="hero-copy">
-            <h1>Set up Scholar AI</h1>
-            <p className="hero-subhead">
-              Connect what you need, choose what to import, and keep control of every action.
-            </p>
-          </div>
-        </div>
-      </section>
+      <Hero label="Setup overview" title={["Set up", "DoMyDamnHW"]} wide>
+        <p className="hero-lead">
+          Connect what you need, choose what to import, and keep control of every action.
+        </p>
+      </Hero>
       <GoogleCallbackNotice google={google} reason={reason} />
       <div className="split">
         <ol className="steps">
-          <li>
-            <section className="card" aria-labelledby="tz-heading">
-              <h2 id="tz-heading">Your timezone</h2>
-              <p className="small muted">
-                Used to decide what is due “today”. Google Tasks due dates are calendar dates and
-                are never shifted by timezone.
-              </p>
-              <TimezoneForm current={profile.timezone} zones={listTimeZones([profile.timezone])} />
-            </section>
-          </li>
           <li aria-current={hasSelection ? undefined : "step"}>
             <section className="card" aria-labelledby="gt-heading">
               <h2 id="gt-heading">Connect Google Tasks</h2>
@@ -58,7 +42,7 @@ export default async function OnboardingPage(props: {
         </ol>
         <div className="side">
           <section className="card card-quiet" aria-labelledby="autonomy-heading">
-            <h2 id="autonomy-heading">What Scholar AI may do on its own</h2>
+            <h2 id="autonomy-heading">What DoMyDamnHW may do on its own</h2>
             <ul className="small muted">
               <li>
                 Read your selected task lists, and Canvas if you connect it, in the background
@@ -66,7 +50,7 @@ export default async function OnboardingPage(props: {
               </li>
               <li>Nothing is sent to an AI provider until you approve a specific request.</li>
               <li>
-                Scholar AI never changes your Google Tasks, submits Canvas work or takes quizzes.
+                DoMyDamnHW never changes your Google Tasks, submits Canvas work or takes quizzes.
               </li>
             </ul>
           </section>

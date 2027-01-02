@@ -5,12 +5,13 @@ import {
   formatDateOnly,
   effectiveDeadline,
   groupByBucket,
-  todayInTimeZone,
+  localDate,
   type DashboardBucket,
 } from "@scholar/domain";
 import { requirePageUser } from "@/lib/session";
 import { loadAccountState } from "@/lib/account-state";
 import { db } from "@/lib/db";
+import { Hero } from "@/components/hero";
 import { SyncButton } from "@/components/sync-button";
 import { SyncStatus } from "@/components/sync-status";
 import { type DashboardTask } from "@/components/task-item";
@@ -33,18 +34,14 @@ export default async function DashboardPage() {
   if (!state.profile.preference.onboardingCompletedAt && !state.activeGoogle)
     redirect("/onboarding");
 
-  const tz = state.profile.timezone;
-  const today = todayInTimeZone(state.now, tz);
+  const today = localDate(state.now);
   const tasks: DashboardTask[] = (await listDashboardTasks(db(), user.id)).map((t) => {
-    const deadline = effectiveDeadline(
-      {
-        manualDueAt: t.manualContext?.dueAt,
-        manualDueDate: t.manualContext?.dueDate,
-        canvasDueAt: t.link?.assignment.available ? t.link.assignment.dueAt : null,
-        googleDueDate: t.dueDate,
-      },
-      tz,
-    );
+    const deadline = effectiveDeadline({
+      manualDueAt: t.manualContext?.dueAt,
+      manualDueDate: t.manualContext?.dueDate,
+      canvasDueAt: t.link?.assignment.available ? t.link.assignment.dueAt : null,
+      googleDueDate: t.dueDate,
+    });
     return { ...t, deadline, dueDate: deadline?.date ?? null };
   });
   const groups = groupByBucket(tasks, today);
@@ -53,36 +50,30 @@ export default async function DashboardPage() {
   const overdueCount = groups.overdue.length;
   const todayCount = groups.today.length;
   const upcomingCount = groups.upcoming.length;
+  const headline = overdueCount
+    ? `${overdueCount} overdue.`
+    : todayCount
+      ? `${todayCount} due today.`
+      : upcomingCount
+        ? `${upcomingCount} due soon.`
+        : "All clear.";
 
   return (
     <>
-      <section className="hero hero-full-bleed" aria-label="Dashboard overview">
-        <div className="hero-inner">
-          <div className="hero-copy">
-            <h1>Dashboard</h1>
-            <p className="hero-subhead">
-              {overdueCount > 0 ? (
-                <>
-                  <strong className="hero-overdue">{overdueCount} overdue</strong> ·{" "}
-                </>
-              ) : null}
-              <strong>{todayCount} due today</strong> · {upcomingCount} next 7 days
-            </p>
-          </div>
-          <p className="hero-fact" data-testid="today-line">
-            <span className="hero-fact-label">Today</span>
-            <strong>{formatDateOnly(today)}</strong>
-            <span>Timezone: {tz}</span>
-          </p>
-        </div>
-      </section>
-      <DashboardBuckets sections={SECTIONS} groups={groups} today={today} timeZone={tz}>
+      <Hero label="Dashboard overview" title="Dashboard" now={headline}>
+        <p className="hero-lead">
+          <strong>{todayCount} due today</strong>, {upcomingCount} more in the next 7 days
+        </p>
+        <p className="hero-fact" data-testid="today-line">
+          <strong>{formatDateOnly(today)}</strong>
+        </p>
+      </Hero>
+      <DashboardBuckets sections={SECTIONS} groups={groups} today={today}>
         <section className="sync-strip" aria-labelledby="sync-heading">
           <h2 id="sync-heading">Task sync</h2>
           {g ? (
             <>
               <SyncStatus
-                timezone={tz}
                 mode={g.mode}
                 status={g.status}
                 freshness={g.freshness}
@@ -112,7 +103,7 @@ export default async function DashboardPage() {
       <p className="small muted">
         Open a task to link its Canvas assignment, add details by hand or ask for AI help. Study
         packs are under Test prep. Nothing is sent to an AI provider until you approve a specific
-        request, and Scholar AI never changes your Google Tasks or submits Canvas work.
+        request, and DoMyDamnHW never changes your Google Tasks or submits Canvas work.
       </p>
     </>
   );

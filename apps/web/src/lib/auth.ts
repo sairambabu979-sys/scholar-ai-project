@@ -11,7 +11,7 @@ function createAuth() {
   const env = serverEnv();
   const demoSignIn = env.integrationsMode === "mock" && !env.isProduction;
   return betterAuth({
-    appName: "Scholar AI",
+    appName: "DoMyDamnHW",
     baseURL: env.appUrl,
     secret: env.authSecret,
     trustedOrigins: [env.appOrigin],
@@ -44,12 +44,6 @@ function createAuth() {
     account: {
       encryptOAuthTokens: true,
       accountLinking: { enabled: false },
-    },
-    user: {
-      additionalFields: {
-        // No default: null means "not chosen yet", and the app saves the browser zone.
-        timezone: { type: "string", required: false, input: false },
-      },
     },
     // Single owner: only the allowed address can create an account or start a session, so
     // removing an address from AUTH_ALLOWED_EMAILS also stops it signing in again.

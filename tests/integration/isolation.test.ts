@@ -39,8 +39,8 @@ let aliceJobId: string;
 beforeAll(async () => {
   await resetDatabase(db);
   const clock = new FixedClock("2026-11-04T15:00:00.000Z");
-  alice = await createUser(db, "alice@scholar.example", "America/New_York");
-  bob = await createUser(db, "bob@scholar.example", "Asia/Tokyo");
+  alice = await createUser(db, "alice@scholar.example");
+  bob = await createUser(db, "bob@scholar.example");
   for (const u of [alice, bob]) {
     const integration = await createMockIntegration(db, u.id);
     if (u === alice) aliceIntegration = integration;

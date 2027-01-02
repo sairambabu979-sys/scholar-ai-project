@@ -16,13 +16,17 @@ async function expectAccessiblePage(page: Page, path: string, heading?: string |
   const loaded = await logo.evaluate((img: HTMLImageElement) => img.naturalWidth);
   expect(loaded, `school logo on ${path}`).toBeGreaterThan(0);
 
-  const overflow = await page.evaluate(() => {
-    // Real Canvas course and assignment names are far longer than the fixtures.
-    for (const o of document.querySelectorAll("option")) o.label = "Long course name ".repeat(12);
-    // Not innerWidth: phone emulation zooms out to fit wide content, so innerWidth grows with it.
-    return document.documentElement.scrollWidth - screen.width;
-  });
-  expect(overflow, `horizontal overflow on ${path}`).toBeLessThanOrEqual(0);
+  // A folded phone, the narrowest one in common use, then back to this project's own size.
+  for (const width of [280, 320, 412]) {
+    await page.setViewportSize({ width, height: 839 });
+    const overflow = await page.evaluate(() => {
+      // Real Canvas course and assignment names are far longer than the fixtures.
+      for (const o of document.querySelectorAll("option")) o.label = "Long course name ".repeat(12);
+      // Not innerWidth: phone emulation zooms out to fit wide content, so innerWidth grows with it.
+      return document.documentElement.scrollWidth - screen.width;
+    });
+    expect(overflow, `horizontal overflow on ${path} at ${width} px`).toBeLessThanOrEqual(0);
+  }
 
   // Every visible form control must have a label or aria-label.
   const unlabelled = await page.evaluate(() => {
@@ -57,7 +61,7 @@ test("all app pages fit phone width without horizontal overflow and label contro
   page,
 }) => {
   await expectAccessiblePage(page, "/dashboard", "Dashboard");
-  await expectAccessiblePage(page, "/onboarding", "Set up Scholar AI");
+  await expectAccessiblePage(page, "/onboarding", "Set up DoMyDamnHW");
   await expectAccessiblePage(page, "/settings", "Settings");
   await expectAccessiblePage(page, "/study", "Test prep");
 
@@ -76,6 +80,115 @@ test("all app pages fit phone width without horizontal overflow and label contro
   await expectAccessiblePage(page, `/study/tests/${withPlan!.id}`);
   await expectAccessiblePage(page, `/study/plans/${withPlan!.plans[0]!.id}`);
   await expectAccessiblePage(page, "/no-such-page", "Page not found");
+});
+
+test("the menu, Sign out and the intro fit when text is enlarged on a phone", async ({ page }) => {
+  const devtools = await page.context().newCDPSession(page);
+  const menu = page.getByRole("navigation", { name: "Main" });
+  const box = async (target: Locator) => (await target.boundingBox())!;
+  for (const [width, standard] of [
+    // One and a half and two times the usual 16 px.
+    [280, 24],
+    [280, 32],
+    [390, 24],
+    [390, 32],
+    // Zooming the whole page to 200% halves its width instead.
+    [195, 16],
+  ] as const) {
+    const size = `at ${width} px, ${standard} px text`;
+    await devtools.send("Page.setFontSizes", { fontSizes: { standard } });
+    await page.setViewportSize({ width, height: 839 });
+    await page.goto("/settings");
+
+    const signOut = await box(page.getByRole("button", { name: "Sign out" }));
+    expect(signOut.x + signOut.width, `Sign out ${size}`).toBeLessThanOrEqual(width);
+    const intro = await box(page.locator(".hero-aside > :first-child"));
+    expect(intro.x + intro.width, `intro ${size}`).toBeLessThanOrEqual(width);
+
+    const crowded = await menu.evaluate((nav) => {
+      const edge = nav.getBoundingClientRect();
+      // The letters, not the link around them: a link can be narrower than its word.
+      const words = [...nav.querySelectorAll("a")].map((link) => {
+        const letters = document.createRange();
+        letters.selectNodeContents(link);
+        return { text: link.textContent, at: letters.getBoundingClientRect() };
+      });
+      return words
+        .filter(
+          ({ at: a }) =>
+            a.left < edge.left ||
+            a.right > edge.right ||
+            a.bottom > edge.bottom ||
+            words.some(
+              ({ at: b }) =>
+                a !== b &&
+                a.left < b.right &&
+                b.left < a.right &&
+                a.top < b.bottom &&
+                b.top < a.bottom,
+            ),
+        )
+        .map(({ text }) => text);
+    });
+    expect(crowded, `menu words that overlap or leave the menu ${size}`).toEqual([]);
+
+    const { y, height } = await box(menu);
+    const headline = await box(page.getByRole("heading", { level: 1 }));
+    expect(headline.y, `headline below the menu ${size}`).toBeGreaterThanOrEqual(y + height);
+  }
+});
+
+test("form boxes, rows and Sign out stay in place when text is enlarged", async ({ page }) => {
+  const tasks: Array<{ id: string; title: string }> = (
+    await (await page.request.get("/api/v1/tasks?limit=100")).json()
+  ).data.items;
+  const lab = tasks.find((t) => t.title.includes("BIO 110")) ?? tasks[0];
+  const devtools = await page.context().newCDPSession(page);
+
+  for (const path of ["/dashboard", "/settings", `/tasks/${lab!.id}`]) {
+    for (const [standard, widths] of [
+      // Zooming a phone page to 200% halves its width.
+      [16, [195]],
+      // Text at 150% and 200% on phones, a small tablet and in computer windows.
+      [24, [280, 390, 960, 1280]],
+      [32, [390, 600, 960, 1280]],
+    ] as const) {
+      await devtools.send("Page.setFontSizes", { fontSizes: { standard } });
+      await page.goto(path);
+      for (const width of widths) {
+        await page.setViewportSize({ width, height: 839 });
+        const wrong = await page.evaluate((edge) => {
+          const found: string[] = [];
+          for (const el of document.querySelectorAll(
+            ":is(header, main) :is(h1, h2, h3, a, label, button, input, select, textarea)",
+          )) {
+            const { left, right } = el.getBoundingClientRect();
+            const card = el.closest(".card")?.getBoundingClientRect();
+            if (left < 0 || right > Math.min(edge, card?.right ?? edge)) {
+              found.push(`sticks out: ${el.outerHTML.slice(0, 80)}`);
+            }
+
+            // A row without room squeezes its words until their letters stand below each other.
+            // On a zoomed page some words are wider than the line, so there it proves nothing.
+            if (edge < 280) continue;
+            const texts = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+            while (texts.nextNode()) {
+              const text = texts.currentNode as Text;
+              for (const word of text.data.matchAll(/\w+/g)) {
+                const letters = document.createRange();
+                letters.setStart(text, word.index);
+                letters.setEnd(text, word.index + word[0].length);
+                const lines = new Set([...letters.getClientRects()].map(({ top }) => top));
+                if (lines.size > 1) found.push(`cut in two: ${word[0]}`);
+              }
+            }
+          }
+          return found;
+        }, width);
+        expect(wrong, `${path} at ${width} px, ${standard} px text`).toEqual([]);
+      }
+    }
+  }
 });
 
 test("the hero reaches both edges of its column on a very wide screen", async ({ page }) => {
@@ -116,5 +229,5 @@ test("primary controls across dashboard, task help, study prep and settings have
   await tabUntilFocused(page, page.getByRole("button", { name: "Recompute schedule" }));
 
   await page.goto("/settings");
-  await tabUntilFocused(page, page.getByRole("button", { name: "Save timezone" }));
+  await tabUntilFocused(page, page.getByRole("button", { name: "Save availability" }));
 });

@@ -272,7 +272,7 @@ export function exportArtifactMarkdown(a: ArtifactView): { filename: string; mar
   const lines = [
     `# ${a.title}`,
     "",
-    `> ${label} Scholar AI did not submit anything to Canvas or change any task.`,
+    `> ${label} DoMyDamnHW did not submit anything to Canvas or change any task.`,
     `> Kind: ${a.kind} · Version ${a.version} · Created ${a.createdAt}${a.constraint ? ` · Assistance rule: ${a.constraint}` : ""}`,
     "",
     a.contentMarkdown,
@@ -295,7 +295,7 @@ export function exportArtifactMarkdown(a: ArtifactView): { filename: string; mar
     "",
   );
   return {
-    filename: `scholar-${a.kind}-v${a.version}-${safeFilename(a.title)}.md`,
+    filename: `domydamnhw-${a.kind}-v${a.version}-${safeFilename(a.title)}.md`,
     markdown: lines.join("\n"),
   };
 }
@@ -395,7 +395,7 @@ export interface TaskAssistanceView {
 
 export async function getTaskAssistance(
   deps: { db: Db; now: Date; ai: AiAvailability },
-  input: { userId: string; taskId: string; timeZone: string },
+  input: { userId: string; taskId: string },
 ): Promise<TaskAssistanceView | null> {
   const ctx = await loadAssistanceContext(deps.db, { ...input, now: deps.now });
   if (!ctx) return null;

@@ -1,13 +1,13 @@
 import { requirePageUser } from "@/lib/session";
 import { loadAccountState } from "@/lib/account-state";
-import { TimezoneForm } from "@/components/timezone-form";
+import { Hero } from "@/components/hero";
 import { GoogleTasksConnection } from "@/components/google-tasks-connection";
 import { CanvasConnection } from "@/components/canvas-connection";
 import { DisconnectNotice, GoogleCallbackNotice } from "@/components/google-callback-notice";
 import { AiSettings } from "@/components/ai-settings";
 import { CourseModes } from "@/components/course-modes";
 import { AvailabilityForm } from "@/components/study";
-import { listTimeZones, parseAvailability } from "@scholar/domain";
+import { parseAvailability } from "@scholar/domain";
 import { listOwnedCourses } from "@scholar/db";
 import { AI_DATA_USE_NOTICE, budgetStatus, hasAiConsent } from "@scholar/services";
 import { db } from "@/lib/db";
@@ -36,36 +36,26 @@ export default async function SettingsPage(props: {
     }),
     listOwnedCourses(db(), user.id),
   ]);
+  const connected = [state.activeGoogle, state.activeCanvas].filter(
+    (i) => i?.status === "active",
+  ).length;
   const parsedAvailability = parseAvailability(pref?.studyAvailability ?? null);
   const availability = parsedAvailability.ok ? parsedAvailability.availability : {};
   return (
     <>
-      <section className="hero hero-full-bleed" aria-label="Settings overview">
-        <div className="hero-inner">
-          <div className="hero-copy">
-            <h1>Settings</h1>
-            <p className="hero-subhead">
-              Manage your account, connections, AI mode, and study preferences.
-            </p>
-          </div>
-          <p className="hero-fact">
-            <span className="hero-fact-label">Account</span>
-            <strong>{state.profile.name}</strong>
-            <span>{state.profile.email}</span>
-          </p>
-        </div>
-      </section>
+      <Hero
+        label="Settings overview"
+        title="Settings"
+        now={connected ? `${connected} connected.` : "Not connected."}
+      >
+        <p className="hero-lead">Manage your connections, AI mode, and study preferences.</p>
+        <p className="hero-fact">
+          <strong>{state.profile.name}</strong>
+          <span>{state.profile.email}</span>
+        </p>
+      </Hero>
       <GoogleCallbackNotice google={google} reason={reason} />
       <DisconnectNotice outcome={disconnected} />
-      <section className="settings-group" aria-labelledby="profile-heading">
-        <h2 id="profile-heading">Profile</h2>
-        <div className="card">
-          <TimezoneForm
-            current={state.profile.timezone}
-            zones={listTimeZones([state.profile.timezone])}
-          />
-        </div>
-      </section>
       <section className="settings-group" aria-labelledby="connections-heading">
         <h2 id="connections-heading">Connections</h2>
         <div>

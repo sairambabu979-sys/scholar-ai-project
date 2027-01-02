@@ -1,6 +1,6 @@
-# Running Scholar AI on your computer
+# Running DoMyDamnHW on your computer
 
-Scholar AI runs only on your machine. The web app listens on `127.0.0.1` (your computer alone)
+DoMyDamnHW runs only on your machine. The web app listens on `127.0.0.1` (your computer alone)
 and only your Google account can sign in. Nothing is deployed anywhere.
 
 ## 1. Install (one time)
@@ -31,7 +31,7 @@ npm run doctor
 ```
 
 Skipping `npm ci` keeps the old database client, which can write values the updated database
-no longer expects (for example a "UTC" timezone for new accounts).
+no longer expects.
 
 ## 2. Try it in mock mode (no accounts needed)
 
@@ -84,7 +84,7 @@ Then restart `npm run dev` and `npm run worker:dev`, open http://localhost:3000 
 ### About the weekly reconnect
 
 While the Google app is in **Testing**, Google expires its permission about every 7 days
-(_recheck in Google's documentation_). Scholar AI then shows **Reconnect required**; press
+(_recheck in Google's documentation_). DoMyDamnHW then shows **Reconnect required**; press
 **Reconnect Google Tasks** and approve again. Your imported tasks stay visible meanwhile.
 
 ### Faster daily use (optional)
@@ -105,11 +105,11 @@ mode.
 
 ## 4. Connect your Canvas (optional)
 
-Scholar AI reads Canvas with **your own personal access token**. First check that your school
+DoMyDamnHW reads Canvas with **your own personal access token**. First check that your school
 allows students to create one for their own use.
 
 1. In Canvas: **Account → Settings → Approved integrations → + New access token**. Name it
-   "Scholar AI" and **set an expiry date**. Copy the token (Canvas shows it only once).
+   "Study planner" and **set an expiry date**. Copy the token (Canvas shows it only once).
 2. In `.env.local`:
 
    ```dotenv
@@ -122,7 +122,7 @@ allows students to create one for their own use.
    only, so it never passes through the browser. The checks to run are in
    [`CANVAS_SMOKE_TEST.md`](CANVAS_SMOKE_TEST.md).
 
-The token can do anything your account can, including submitting work. Scholar AI's Canvas
+The token can do anything your account can, including submitting work. DoMyDamnHW's Canvas
 code refuses every request except a short list of read-only `GET`s, never stores the token,
 and never sends it anywhere but your school's Canvas. When the token expires, Canvas shows
 **Canvas rejected your token**: make a new one, replace it in `.env.local` and restart. To stop
@@ -136,15 +136,15 @@ your own draft. **Drafts on** also allows full drafts, shown only to you. **Off*
 assignment help off for that course (test prep still works). Tasks that are not linked to a
 Canvas assignment use the **No course** mode.
 
-Scholar AI cannot read your course's AI policy. Choosing "drafts on" is your statement that
+DoMyDamnHW cannot read your course's AI policy. Choosing "drafts on" is your statement that
 the course allows it, so check the syllabus first. Whatever the mode, an open quiz or test only
 gets a source list, never answers, and changing a mode cancels that course's open requests.
 
 ## 6. Test prep
 
 1. In **Settings → Weekly study availability**, enter when you can study each day (for example
-   `18:00-20:00, 21:00-22:00`, in your timezone).
-2. Open **Test prep**. Scholar AI suggests tests from Canvas quizzes, Canvas calendar events and
+   `18:00-20:00, 21:00-22:00`).
+2. Open **Test prep**. DoMyDamnHW suggests tests from Canvas quizzes, Canvas calendar events and
    Google tasks that mention a test, exam, quiz or midterm. Check the date before you confirm —
    Google Tasks only gives a date, and a Canvas quiz's due time is used as its time. If you
    don't know the date, say so: you still get a study pack, just no schedule.
@@ -158,7 +158,7 @@ gets a source list, never answers, and changing a mode cancels that course's ope
 ## 7. Keep it safe
 
 - `.env.local` holds your secrets. It is git-ignored; never paste it anywhere.
-- Scholar AI only ever reads Google Tasks (`tasks.readonly`) and Canvas (`GET` only).
+- DoMyDamnHW only ever reads Google Tasks (`tasks.readonly`) and Canvas (`GET` only).
 - No AI request runs without your approval, and no real AI model is called until you add an
   `ANTHROPIC_API_KEY` yourself.
 

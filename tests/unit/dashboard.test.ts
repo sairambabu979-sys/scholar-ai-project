@@ -1,5 +1,7 @@
-import { describe, expect, it } from "vitest";
-import { bucketFor, groupByBucket, syncFreshness, todayInTimeZone } from "@scholar/domain";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { bucketFor, groupByBucket, localDate, syncFreshness } from "@scholar/domain";
+
+afterEach(() => vi.unstubAllEnvs());
 
 const open = (dueDate: string | null) => ({
   status: "needs_action" as const,
@@ -21,12 +23,13 @@ describe("dashboard buckets", () => {
     expect(bucketFor({ ...open("2026-11-04"), deleted: true }, today)).toBeNull();
   });
 
-  it("puts a Nov 5 task in 'today' for Tokyo and 'upcoming' for New York at the same instant", () => {
-    const instant = new Date("2026-11-05T02:00:00.000Z");
-    expect(bucketFor(open("2026-11-05"), todayInTimeZone(instant, "Asia/Tokyo"))).toBe("today");
-    expect(bucketFor(open("2026-11-05"), todayInTimeZone(instant, "America/New_York"))).toBe(
-      "upcoming",
-    );
+  it.each([
+    ["Asia/Tokyo", "today"],
+    ["America/New_York", "upcoming"],
+  ])("at one instant, on a %s clock, a Nov 5 task is in '%s'", (clock, bucket) => {
+    vi.stubEnv("TZ", clock);
+    const now = localDate(new Date("2026-11-05T02:00:00.000Z"));
+    expect(bucketFor(open("2026-11-05"), now)).toBe(bucket);
   });
 
   it("sorts each bucket by due date", () => {

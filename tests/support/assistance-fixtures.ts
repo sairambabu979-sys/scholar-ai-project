@@ -14,7 +14,6 @@ import { createMockIntegration, createUser, silentLogger } from "./db-helpers.ts
 import { mockCanvas } from "./canvas-fixtures.ts";
 
 export const T0 = "2026-11-04T15:00:00.000Z";
-export const TZ = "America/New_York";
 
 export function mockAi(dailyLimitUsd = 2): AiAvailability {
   return aiAvailabilityFromEnv({
@@ -37,7 +36,7 @@ export async function assistanceStudent(
   opts: { consent?: boolean; clock?: FixedClock } = {},
 ) {
   const clock = opts.clock ?? new FixedClock(T0);
-  const user = await createUser(db, email, TZ);
+  const user = await createUser(db, email);
   const tasks = await createMockIntegration(db, user.id);
   const client = new MockGoogleTasksClient(buildMockGoogleTasksDataset("2026-11-04"), { clock });
   const deps = { db, clock, logger: silentLogger, clientFor: async () => client };

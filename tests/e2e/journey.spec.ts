@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { formatDateOnly, localDate } from "@scholar/domain";
 import { testDb } from "../support/db-helpers.ts";
 import { ALICE_STATE, BOB_STATE, onboard, pageAs, sameOriginHeaders } from "./helpers.ts";
 
@@ -18,7 +19,7 @@ test("student connects mock Tasks, imports a list, and sees a persisted dashboar
   await onboard(page);
 
   await expect(page.getByTestId("mock-banner")).toBeVisible();
-  await expect(page.getByTestId("today-line")).toContainText("America/New_York");
+  await expect(page.getByTestId("today-line")).toHaveText(formatDateOnly(localDate(new Date())));
   await expect(
     page.getByTestId("bucket-today").getByText("BIO 110 — Lab report: enzyme kinetics"),
   ).toBeVisible();
@@ -76,12 +77,11 @@ test("a second student cannot see or act on the first student's data (A01)", asy
   expect((await alice.request.get(`/api/v1/tasks/${aliceTaskId}`)).status()).toBe(200);
 });
 
-test("the same Google due date displays as the same day in New York and Tokyo (A04)", async ({
+test("a Google due date shows as the same day whatever the browser's clock (A04)", async ({
   browser,
 }, testInfo) => {
-  const bob = await pageAs(browser, testInfo, BOB_STATE);
+  const bob = await pageAs(browser, testInfo, BOB_STATE, "Asia/Tokyo");
   await onboard(bob);
-  await expect(bob.getByTestId("today-line")).toContainText("Asia/Tokyo");
 
   // Give both students' copies of one fixture the stored Google value 2026-11-05T00:00:00.000Z.
   const db = testDb();
@@ -111,7 +111,7 @@ test("disconnect stops syncing and can delete imported data (A26)", async ({
   const bob = await pageAs(browser, testInfo, BOB_STATE);
   await bob.goto("/settings");
   await bob.getByRole("button", { name: "Disconnect…" }).click();
-  await bob.getByLabel("Also delete imported tasks and lists from Scholar AI").check();
+  await bob.getByLabel("Also delete imported tasks and lists from DoMyDamnHW").check();
   await bob.getByRole("button", { name: "Confirm disconnect" }).click();
   // The outcome survives the re-render: mock connections have nothing to revoke at Google.
   await expect(bob.getByTestId("disconnect-notice")).toContainText("Mock connection");

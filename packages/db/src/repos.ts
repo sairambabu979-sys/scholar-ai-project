@@ -16,7 +16,7 @@ export const syncDedupeKey = (integrationId: string) => `sync:${integrationId}`;
 export async function getProfile(db: Db, userId: string) {
   const user = await db.user.findUnique({
     where: { id: userId },
-    select: { id: true, name: true, email: true, timezone: true, createdAt: true },
+    select: { id: true, name: true, email: true, createdAt: true },
   });
   if (!user) return null;
   const preference = await db.preference.upsert({
@@ -33,20 +33,13 @@ export async function getProfile(db: Db, userId: string) {
       studyAvailability: true,
     },
   });
-  // `timezoneSaved` is false until the student (or their browser) has chosen a zone.
-  return {
-    ...user,
-    timezone: user.timezone ?? "UTC",
-    timezoneSaved: user.timezone !== null,
-    preference,
-  };
+  return { ...user, preference };
 }
 
 export async function updatePreferences(
   db: Db,
   userId: string,
   input: {
-    timezone?: string;
     syncEnabled?: boolean;
     onboardingCompleted?: boolean;
     /** Student's own rolling-24h AI spend limit; null clears it (deployment limit applies). */
@@ -57,9 +50,6 @@ export async function updatePreferences(
   requestId?: string,
 ) {
   return db.$transaction(async (tx) => {
-    if (input.timezone) {
-      await tx.user.update({ where: { id: userId }, data: { timezone: input.timezone } });
-    }
     const data: Prisma.PreferenceUpdateInput = {};
     if (input.syncEnabled !== undefined) data.syncEnabled = input.syncEnabled;
     if (input.onboardingCompleted) data.onboardingCompletedAt = new Date();

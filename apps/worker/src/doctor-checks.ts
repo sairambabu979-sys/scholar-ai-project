@@ -116,7 +116,7 @@ export async function runDoctorChecks(deps: DoctorDeps): Promise<DoctorCheck[]> 
             status: "ok",
             title: `Canvas: personal token set for ${env.canvas.origin}`,
             detail:
-              "Scholar AI only sends read (GET) requests to this address and never stores the token. Press Connect Canvas in the app to verify it.",
+              "DoMyDamnHW only sends read (GET) requests to this address and never stores the token. Press Connect Canvas in the app to verify it.",
           }
         : {
             status: "info",
@@ -161,7 +161,7 @@ export async function runDoctorChecks(deps: DoctorDeps): Promise<DoctorCheck[]> 
 const ICON: Record<CheckStatus, string> = { ok: "✔", info: "•", warn: "⚠", fail: "✖" };
 
 export function formatChecks(checks: DoctorCheck[]): string {
-  const lines = ["Scholar AI doctor", ""];
+  const lines = ["DoMyDamnHW doctor", ""];
   for (const c of checks) {
     lines.push(`${ICON[c.status]} ${c.title}`);
     if (c.detail) lines.push(`    ${c.detail}`);

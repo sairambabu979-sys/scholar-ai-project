@@ -299,7 +299,7 @@ function manualContent(m: NonNullable<TaskRow["manualContext"]>): SourceContent 
     text: [
       "Requirements (student-supplied):",
       m.requirements.trim() || "(none)",
-      "Sources the student listed (not fetched by Scholar AI):",
+      "Sources the student listed (not fetched by the app):",
       ...(m.sources.length ? m.sources.map((s) => `- ${s}`) : ["(none)"]),
       `Due (student override): ${m.dueAt ? m.dueAt.toISOString() : m.dueDate ? dbDateToDateOnly(m.dueDate) : "none"}`,
     ].join("\n"),
@@ -340,7 +340,6 @@ export async function loadAssistanceContext(
     userId: string;
     taskId: string;
     now: Date;
-    timeZone: string;
     action?: AssistanceAction;
   },
 ): Promise<LiveAssistanceContext | null> {
@@ -396,17 +395,14 @@ export async function loadAssistanceContext(
     ? isRestrictedAssessment(usableAssignment, input.now)
     : false;
 
-  const deadline = effectiveDeadline(
-    {
-      manualDueAt: task.manualContext?.dueAt ?? null,
-      manualDueDate: task.manualContext?.dueDate
-        ? dbDateToDateOnly(task.manualContext.dueDate)
-        : null,
-      canvasDueAt: usableAssignment?.dueAt ?? null,
-      googleDueDate: task.dueDate ? dbDateToDateOnly(task.dueDate) : null,
-    },
-    input.timeZone,
-  );
+  const deadline = effectiveDeadline({
+    manualDueAt: task.manualContext?.dueAt ?? null,
+    manualDueDate: task.manualContext?.dueDate
+      ? dbDateToDateOnly(task.manualContext.dueDate)
+      : null,
+    canvasDueAt: usableAssignment?.dueAt ?? null,
+    googleDueDate: task.dueDate ? dbDateToDateOnly(task.dueDate) : null,
+  });
 
   const requirementLines = [
     ...(task.manualContext?.requirements ?? "").split("\n"),
@@ -429,7 +425,7 @@ export async function loadAssistanceContext(
   if (!rubricItems(usableAssignment?.rubric).length) missingInputs.push("No rubric available.");
   if (!deadline) missingInputs.push("No due date from any source.");
   if (course && pageRows.length === 0)
-    missingInputs.push("No course pages from this course are available in Scholar AI.");
+    missingInputs.push("No course pages from this course are available in DoMyDamnHW.");
   else if (course && selection.included.length === 0)
     missingInputs.push("No course page matched this assignment's keywords.");
 

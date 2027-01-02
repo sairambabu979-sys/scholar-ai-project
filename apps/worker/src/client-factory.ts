@@ -1,6 +1,6 @@
 import type { IntegrationsMode } from "@scholar/config";
 import type { Db } from "@scholar/db";
-import { isValidDateOnly, todayInTimeZone, type Clock } from "@scholar/domain";
+import { isValidDateOnly, localDate, type Clock } from "@scholar/domain";
 import {
   LiveGoogleTasksClient,
   ProviderError,
@@ -50,8 +50,7 @@ export function createGoogleTasksClientFactory(opts: {
         throw new ProviderError("unavailable", "mock_integration_in_live_mode");
       }
       const anchor = (integration.config as { mockAnchorDate?: string } | null)?.mockAnchorDate;
-      const anchorDate =
-        anchor && isValidDateOnly(anchor) ? anchor : todayInTimeZone(opts.clock.now(), "UTC");
+      const anchorDate = anchor && isValidDateOnly(anchor) ? anchor : localDate(opts.clock.now());
       return new MockGoogleTasksClient(buildMockGoogleTasksDataset(anchorDate), {
         clock: opts.clock,
       });
@@ -107,8 +106,7 @@ export function createCanvasClientFactory(opts: {
       if (opts.integrationsMode !== "mock")
         throw new ProviderError("unavailable", "mock_integration_in_live_mode");
       const anchor = (integration.config as { mockAnchorDate?: string } | null)?.mockAnchorDate;
-      const anchorDate =
-        anchor && isValidDateOnly(anchor) ? anchor : todayInTimeZone(opts.clock.now(), "UTC");
+      const anchorDate = anchor && isValidDateOnly(anchor) ? anchor : localDate(opts.clock.now());
       return new MockCanvasClient(buildMockCanvasDataset(anchorDate));
     }
     if (opts.integrationsMode !== "live")

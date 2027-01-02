@@ -1,7 +1,6 @@
 import { z } from "zod";
 import { setSelectedLists, updatePreferences } from "@scholar/db";
-import { isValidTimeZone, systemClock } from "@scholar/domain";
-import { COURSE_MODES, WEEKDAYS, parseAvailability } from "@scholar/domain";
+import { COURSE_MODES, WEEKDAYS, parseAvailability, systemClock } from "@scholar/domain";
 import { setAiConsent, setNoCourseMode } from "@scholar/services";
 import { apiRoute, ApiError, jsonData, notFound, readJson } from "@/lib/api";
 import { db } from "@/lib/db";
@@ -10,7 +9,6 @@ export const dynamic = "force-dynamic";
 
 const body = z
   .object({
-    timezone: z.string().max(64).refine(isValidTimeZone, "Unknown IANA timezone").optional(),
     syncEnabled: z.boolean().optional(),
     onboardingCompleted: z.literal(true).optional(),
     selectedLists: z
@@ -21,7 +19,7 @@ const body = z
     aiDailyLimitUsd: z.number().min(0).max(1000).nullable().optional(),
     /** AI mode for tasks not linked to a Canvas course; open requests for them are invalidated. */
     noCourseMode: z.enum(COURSE_MODES as [string, ...string[]]).optional(),
-    /** Weekly study availability in the owner's timezone: {mon: [{start, end}], …}. */
+    /** Weekly study availability: {mon: [{start, end}], …}. */
     studyAvailability: z
       .record(
         z.enum(WEEKDAYS),
