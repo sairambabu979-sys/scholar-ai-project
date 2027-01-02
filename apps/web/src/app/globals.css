@@ -1470,13 +1470,18 @@ fieldset {
     --u: min(100cqw / 415, 100svh / 800, 1.15px);
   }
 
-  /* Two rows, and it scrolls away: a phone has no height to spare. */
+  /* Two rows, and it scrolls away: a phone has no height to spare. Enlarged text can make the menu
+     taller. Then the sky starts that much lower, and the bar paints the gap above it in its blue,
+     1px too far, or a hairline shows between them when the page is zoomed. */
   .app-bar {
     position: relative;
-    height: var(--bar);
+    height: auto;
+    min-height: var(--bar);
     grid-template-columns: auto minmax(0, 1fr);
     align-content: center;
     gap: 12px 8px;
+    background: linear-gradient(var(--day-4) 0 0) top / 100% calc(100% - var(--bar) + 1px) no-repeat;
+    padding-block: 14px;
   }
 
   .app-bar .brand {
@@ -1521,20 +1526,26 @@ fieldset {
 
   .app-nav {
     order: 1;
+    height: auto;
+    flex-wrap: wrap;
     justify-content: space-between;
     grid-column: 1 / -1;
+    border-radius: 24px;
+    padding: 4px;
   }
 
+  /* The room beside each word. It gives way on narrow phones, so the four words (14rem) stay in one
+     row, 40px narrower than the screen. */
   .app-nav-link {
-    min-width: 0;
-    padding: 0;
+    padding: 0 clamp(4px, (100cqw - 14rem - 40px) / 8, 12px);
   }
 
-  /* The room beside each word. It gives way on narrow phones, so the links stay inside the menu. */
-  .app-nav-link::before,
-  .app-nav-link::after {
-    width: 12px;
-    content: "";
+  /* On a folded phone, or with enlarged text, one row cannot hold them: then they stand two by two. */
+  @media (max-width: 18.5em) {
+    .app-nav-link {
+      flex: 1 0 50%;
+      justify-content: center;
+    }
   }
 
   .app-user {
@@ -1598,6 +1609,7 @@ fieldset {
 
   .hero-aside {
     width: auto;
+    min-width: 0;
     gap: 8px;
     padding: 0 0 calc(0.03 * var(--pages-w));
   }
