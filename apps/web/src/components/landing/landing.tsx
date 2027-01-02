@@ -79,7 +79,7 @@ export function Landing({ schoolYear }: { schoolYear: string }) {
         <header className={s.top} data-reveal="nav">
           <Link href="/" className={s.brand}>
             <SchoolLogo />
-            Scholar AI
+            DoMyDamnHW
           </Link>
           <nav className={`glass ${s.pill}`} aria-label="Main">
             {NAV_LINKS.map(({ href, label }) => (
@@ -99,7 +99,7 @@ export function Landing({ schoolYear }: { schoolYear: string }) {
             <Line text={HEADLINE[1]} className={s.sans} />
           </h1>
           <p className={s.lead} data-reveal="lead">
-            Scholar AI reads your Google Tasks and Canvas, then shows what’s due and helps you get
+            DoMyDamnHW reads your Google Tasks and Canvas, then shows what’s due and helps you get
             ready for tests.
           </p>
         </div>

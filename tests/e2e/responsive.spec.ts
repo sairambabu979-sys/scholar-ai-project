@@ -57,7 +57,7 @@ test("all app pages fit phone width without horizontal overflow and label contro
   page,
 }) => {
   await expectAccessiblePage(page, "/dashboard", "Dashboard");
-  await expectAccessiblePage(page, "/onboarding", "Set up Scholar AI");
+  await expectAccessiblePage(page, "/onboarding", "Set up DoMyDamnHW");
   await expectAccessiblePage(page, "/settings", "Settings");
   await expectAccessiblePage(page, "/study", "Test prep");
 

@@ -111,7 +111,7 @@ test("disconnect stops syncing and can delete imported data (A26)", async ({
   const bob = await pageAs(browser, testInfo, BOB_STATE);
   await bob.goto("/settings");
   await bob.getByRole("button", { name: "Disconnect…" }).click();
-  await bob.getByLabel("Also delete imported tasks and lists from Scholar AI").check();
+  await bob.getByLabel("Also delete imported tasks and lists from DoMyDamnHW").check();
   await bob.getByRole("button", { name: "Confirm disconnect" }).click();
   // The outcome survives the re-render: mock connections have nothing to revoke at Google.
   await expect(bob.getByTestId("disconnect-notice")).toContainText("Mock connection");

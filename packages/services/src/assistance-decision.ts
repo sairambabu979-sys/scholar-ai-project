@@ -304,7 +304,7 @@ export async function decideProposal(
         abort(
           failOutcome(
             "consent_required",
-            "Allow Scholar AI to send the selected material to the AI provider before approving.",
+            "Allow DoMyDamnHW to send the selected material to the AI provider before approving.",
           ),
         );
       }

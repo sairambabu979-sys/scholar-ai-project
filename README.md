@@ -1,9 +1,12 @@
-# Scholar AI
+# DoMyDamnHW
 
 A personal, approval-first study assistant for one student, running on their own computer.
 It reads Google Tasks and Canvas (read-only), helps with assignments only after the student
 approves each request, and builds test-prep study packs. It never writes to Canvas or Google
 Tasks.
+
+The site was called Scholar AI until January 2027. The repository, packages, database, plan and the
+prompts sent to the AI keep that name.
 
 **Set it up:** [`docs/LOCAL_SETUP.md`](docs/LOCAL_SETUP.md) — then run `npm run doctor`.
 
@@ -56,7 +59,7 @@ only** (default: outlines, source lists from your course pages, feedback on your
 exactly what will be sent — including which course pages — and waits for your approval; with
 the mock provider no model is called.
 
-**Phase 8 (test prep)** — Scholar AI suggests upcoming tests from Canvas quizzes and calendar
+**Phase 8 (test prep)** — DoMyDamnHW suggests upcoming tests from Canvas quizzes and calendar
 events and from Google tasks; you confirm the test and its date (or say you don't know it),
 pick the course pages and notes to study from, and approve a study pack: concept explanations
 that cite your material, flashcards and a practice quiz. The study schedule is computed from

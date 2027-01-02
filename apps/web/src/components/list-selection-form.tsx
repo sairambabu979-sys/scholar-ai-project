@@ -48,7 +48,7 @@ export function ListSelectionForm(props: {
         <legend>
           <span className="muted">
             Only selected lists are imported. Google grants access to all lists; this restriction is
-            applied by Scholar AI.
+            applied by DoMyDamnHW.
           </span>
         </legend>
         {props.lists.map((l) => (

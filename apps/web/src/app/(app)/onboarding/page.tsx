@@ -21,7 +21,7 @@ export default async function OnboardingPage(props: {
 
   return (
     <>
-      <Hero label="Setup overview" title={["Set up", "Scholar AI"]}>
+      <Hero label="Setup overview" title={["Set up", "DoMyDamnHW"]} wide>
         <p className="hero-lead">
           Connect what you need, choose what to import, and keep control of every action.
         </p>
@@ -54,7 +54,7 @@ export default async function OnboardingPage(props: {
         </ol>
         <div className="side">
           <section className="card card-quiet" aria-labelledby="autonomy-heading">
-            <h2 id="autonomy-heading">What Scholar AI may do on its own</h2>
+            <h2 id="autonomy-heading">What DoMyDamnHW may do on its own</h2>
             <ul className="small muted">
               <li>
                 Read your selected task lists, and Canvas if you connect it, in the background
@@ -62,7 +62,7 @@ export default async function OnboardingPage(props: {
               </li>
               <li>Nothing is sent to an AI provider until you approve a specific request.</li>
               <li>
-                Scholar AI never changes your Google Tasks, submits Canvas work or takes quizzes.
+                DoMyDamnHW never changes your Google Tasks, submits Canvas work or takes quizzes.
               </li>
             </ul>
           </section>

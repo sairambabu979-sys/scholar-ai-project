@@ -177,7 +177,7 @@ export function canvasOrigin(): string | null {
 
 const CANVAS_CONNECT_ERRORS: Record<string, string> = {
   token_rejected:
-    "Canvas rejected the token in CANVAS_ACCESS_TOKEN (expired, deleted or mistyped). Create a new token in Canvas → Account → Settings → Approved integrations, put it in .env.local and restart Scholar AI.",
+    "Canvas rejected the token in CANVAS_ACCESS_TOKEN (expired, deleted or mistyped). Create a new token in Canvas → Account → Settings → Approved integrations, put it in .env.local and restart DoMyDamnHW.",
   unreachable:
     "Could not reach Canvas. Check CANVAS_BASE_URL in .env.local and your internet connection, then try again.",
   url_policy:

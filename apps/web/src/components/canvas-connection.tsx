@@ -44,7 +44,7 @@ export function CanvasConnection(props: {
               ? "read synthetic courses (mock)"
               : "read-only courses, assignments, pages and calendar"}
           </strong>
-          . {canvasCourseCount} course{canvasCourseCount === 1 ? "" : "s"} imported. Scholar AI only
+          . {canvasCourseCount} course{canvasCourseCount === 1 ? "" : "s"} imported. DoMyDamnHW only
           sends read (GET) requests: it never submits work, opens quizzes or changes anything in
           Canvas.
         </p>
@@ -53,7 +53,7 @@ export function CanvasConnection(props: {
           <p className="small notice">
             Canvas rejected your token. Create a new one in Canvas (Account → Settings → Approved
             integrations), replace <code>CANVAS_ACCESS_TOKEN</code> in <code>.env.local</code>,
-            restart Scholar AI, then reconnect.
+            restart DoMyDamnHW, then reconnect.
           </p>
         ) : null}
         {activeCanvas.status === "needs_reconnect" && canvasAvailability === "live" ? (
@@ -79,7 +79,7 @@ export function CanvasConnection(props: {
       <p className="small">
         {canvasAvailability === "mock"
           ? "Mock mode connects a labelled synthetic Canvas with invented courses. It never contacts Canvas."
-          : `Reads your courses, assignments, course pages and calendar from ${canvasOrigin} with the personal token in .env.local. Scholar AI only sends read (GET) requests and never stores the token.`}
+          : `Reads your courses, assignments, course pages and calendar from ${canvasOrigin} with the personal token in .env.local. DoMyDamnHW only sends read (GET) requests and never stores the token.`}
       </p>
       <ConnectButton
         endpoint="/integrations/canvas/connect"

@@ -98,7 +98,7 @@ export interface StudyPayload {
 
 export const STUDY_EFFECTS = [
   "Sends the listed course material and notes to the AI provider once (plus at most one automatic format repair).",
-  "Saves a study pack (explanations, flashcards, practice quiz) in Scholar AI; the schedule is computed locally from your availability.",
+  "Saves a study pack (explanations, flashcards, practice quiz) in DoMyDamnHW; the schedule is computed locally from your availability.",
   "Does not change Google Tasks or Canvas, does not open or answer any Canvas quiz, and does not submit anything.",
 ];
 
@@ -830,7 +830,7 @@ export async function createStudyProposal(
         abort(
           failOutcome(
             "invalid_request",
-            "The chosen material is too large to send in one request. Choose fewer pages or shorten your notes; Scholar AI does not silently cut material.",
+            "The chosen material is too large to send in one request. Choose fewer pages or shorten your notes; DoMyDamnHW does not silently cut material.",
             { promptBytes, maxPromptBytes: MAX_PROMPT_BYTES },
           ),
         );

@@ -119,7 +119,7 @@ export function AssistancePanel(props: {
         ) : null}
       </h2>
       <p className="small muted">
-        Nothing is sent to an AI provider until you approve a specific request. Scholar AI never
+        Nothing is sent to an AI provider until you approve a specific request. DoMyDamnHW never
         submits work to Canvas or changes your tasks.
       </p>
       {!view.ai.available ? (
@@ -257,7 +257,7 @@ function ModeForm({ view }: { view: TaskAssistanceView }) {
     >
       {view.context.restrictedAssessment ? (
         <p className="notice small" data-testid="restricted-notice">
-          This is a quiz or test that is still open or upcoming. Whatever the mode, Scholar AI will
+          This is a quiz or test that is still open or upcoming. Whatever the mode, DoMyDamnHW will
           only list study sources from your course material — never answers. Use test prep to study.
         </p>
       ) : null}
@@ -272,7 +272,7 @@ function ModeForm({ view }: { view: TaskAssistanceView }) {
         </select>
       </div>
       <p className="small muted">
-        Scholar AI cannot see the course&apos;s AI policy. Choosing &ldquo;drafts on&rdquo; is your
+        DoMyDamnHW cannot see the course&apos;s AI policy. Choosing &ldquo;drafts on&rdquo; is your
         statement that the course allows it.
         {current.scope === "no_course" ? " This mode applies to every unlinked task." : ""}
       </p>
@@ -323,7 +323,7 @@ export function ConsentForm({ notice }: { notice: string[] }) {
       </ul>
       <label className="checkbox">
         <input type="checkbox" checked={checked} onChange={(e) => setChecked(e.target.checked)} />I
-        allow Scholar AI to send the material listed on requests I approve to the AI provider.
+        allow DoMyDamnHW to send the material listed on requests I approve to the AI provider.
       </label>
       <div>
         <button type="button" onClick={allow} disabled={!hydrated || !checked}>
@@ -569,7 +569,7 @@ export function ProposalCard({
                   <dt>Rule applied</dt>
                   <dd>
                     study material and new practice questions only — never answers to the real test.
-                    The schedule is computed by Scholar AI, not the AI model.
+                    The schedule is computed by DoMyDamnHW, not the AI model.
                   </dd>
                 </div>
               </>
@@ -696,7 +696,7 @@ function ArtifactCard({ artifact: a }: { artifact: ArtifactView }) {
         </span>
       </div>
       <p className="small muted">
-        Check accuracy, citations and that this use is allowed before relying on it. Scholar AI did
+        Check accuracy, citations and that this use is allowed before relying on it. DoMyDamnHW did
         not submit anything.
       </p>
       {editing ? (

@@ -38,7 +38,7 @@ test("approve an outline, then review and download the labelled mock result (A17
 
   // Data-use permission is asked for before anything can be approved.
   const consent = panel.getByTestId("ai-consent");
-  await consent.getByLabel(/I allow Scholar AI to send the material/).check();
+  await consent.getByLabel(/I allow DoMyDamnHW to send the material/).check();
   await consent.getByRole("button", { name: "Save permission" }).click();
   await expect(panel.getByTestId("ai-consent")).toHaveCount(0);
 
@@ -67,7 +67,7 @@ test("approve an outline, then review and download the labelled mock result (A17
   expect(download.status()).toBe(200);
   expect(download.headers()["content-type"]).toContain("text/markdown");
   expect(download.headers()["content-disposition"]).toMatch(
-    /^attachment; filename="scholar-outline-v1-[a-z0-9-]+\.md"$/,
+    /^attachment; filename="domydamnhw-outline-v1-[a-z0-9-]+\.md"$/,
   );
   expect(await download.text()).toContain("MOCK OUTPUT");
 

@@ -26,7 +26,7 @@ export function CourseModes(props: { courses: CourseModeRow[]; noCourseMode: str
         Outline only (default): outlines, source lists from your course material and feedback on
         your own draft. Drafts on: also full drafts, shown only to you and never submitted. Off: no
         AI assignment help (test prep still works). An open quiz or test only ever gets a source
-        list. Scholar AI cannot see a course&apos;s AI policy, so the mode is your statement about
+        list. DoMyDamnHW cannot see a course&apos;s AI policy, so the mode is your statement about
         it. Changing a mode cancels that course&apos;s open requests.
       </p>
       {props.courses.length === 0 ? (

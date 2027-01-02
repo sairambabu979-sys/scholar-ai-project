@@ -24,12 +24,12 @@ export function GoogleTasksConnection(props: {
     <div className="small stack">
       <p>
         Google will ask you to allow <strong>read-only</strong> access to your tasks (plus your
-        account identity, so Scholar AI knows which account is connected). Scholar AI cannot change,
+        account identity, so DoMyDamnHW knows which account is connected). DoMyDamnHW cannot change,
         complete or delete tasks with this permission.
       </p>
       <p className="muted">
         While the Google Cloud app is in <em>Testing</em> status, Google may expire this access
-        after about 7 days; Scholar AI will then ask you to reconnect.
+        after about 7 days; DoMyDamnHW will then ask you to reconnect.
       </p>
     </div>
   );
@@ -67,7 +67,7 @@ export function GoogleTasksConnection(props: {
         <strong>
           {g.mode === "mock" ? "read synthetic fixtures (mock)" : "read-only task access"}
         </strong>
-        . Scholar AI cannot change your tasks.
+        . DoMyDamnHW cannot change your tasks.
       </p>
       {g.status === "needs_reconnect" && g.mode === "live" ? (
         <ConnectTasksButton mock={false} returnTo={props.returnTo} label="Reconnect Google Tasks" />

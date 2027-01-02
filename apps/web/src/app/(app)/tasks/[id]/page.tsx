@@ -119,7 +119,7 @@ export default async function TaskPage(props: { params: Promise<{ id: string }> 
                 </div>
                 {a.isQuiz ? (
                   <p className="notice small" data-testid="quiz-notice">
-                    This is a quiz or test. Scholar AI shows its details for planning only and never
+                    This is a quiz or test. DoMyDamnHW shows its details for planning only and never
                     opens, starts or answers quizzes.
                   </p>
                 ) : null}

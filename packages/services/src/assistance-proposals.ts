@@ -111,7 +111,7 @@ export interface ProposalPayload {
 
 export const PROPOSAL_EFFECTS = [
   "Sends the listed sources to the AI provider once (plus at most one automatic format repair).",
-  "Saves the result as a new artifact version in Scholar AI for your review.",
+  "Saves the result as a new artifact version in DoMyDamnHW for your review.",
   "Does not change Google Tasks or Canvas, and does not submit anything.",
 ];
 
@@ -293,7 +293,7 @@ export async function createAssistanceProposal(
         abort(
           failOutcome(
             "invalid_request",
-            "The selected sources are too large to send in one request. Shorten your context or pasted work; Scholar AI does not silently truncate it.",
+            "The selected sources are too large to send in one request. Shorten your context or pasted work; DoMyDamnHW does not silently truncate it.",
             { promptBytes, maxPromptBytes: MAX_PROMPT_BYTES },
           ),
         );

@@ -51,14 +51,22 @@ export function Hero(props: {
   titleTestId?: string;
   /** What is true right now. It is the second line when the name needs only one. */
   now?: string;
+  /** The second line is one long word, so it is set smaller to stay in one piece. */
+  wide?: boolean;
   /** The page one level up. Pages under another page are named by the student or a teacher, so their
       titles can be long and are set smaller. */
   back?: { href: string; label: string };
   children?: React.ReactNode;
 }) {
-  const { label, title, titleTestId, now, back, children } = props;
+  const { label, title, titleTestId, now, wide, back, children } = props;
   const [first, second] = typeof title === "string" ? [title] : title;
-  const size = back ? (first.length > LONG_TITLE ? "hero-long" : "hero-item") : "";
+  const size = back
+    ? first.length > LONG_TITLE
+      ? "hero-long"
+      : "hero-item"
+    : wide
+      ? "hero-wide"
+      : "";
   return (
     <section className={`hero hero-full-bleed ${size}`} aria-label={label}>
       <Sky />

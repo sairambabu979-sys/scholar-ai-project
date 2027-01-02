@@ -13,7 +13,7 @@ const PAGE_FAILED = {
 
 const DATABASE_DOWN = {
   title: ["Can't reach", "the database"] as Title,
-  summary: "Scholar AI keeps your tasks in a database on this computer, and it isn't answering.",
+  summary: "DoMyDamnHW keeps your tasks in a database on this computer, and it isn't answering.",
   step: "Open Docker Desktop",
   detail: "The database runs inside it and starts with it. Wait a few seconds, then try again.",
 };

@@ -15,7 +15,7 @@ export function SkyScreen(props: {
       <header className="app-bar">
         <Link href="/" className="brand">
           <SchoolLogo />
-          <strong>Scholar AI</strong>
+          <strong>DoMyDamnHW</strong>
         </Link>
       </header>
       <main id="main" className="app-content">

@@ -560,7 +560,7 @@ describe("consent and configuration", () => {
     expect(complete.ok ? null : [complete.status, complete.code, complete.message]).toEqual([
       422,
       "invalid_request",
-      "Scholar AI never changes Google Tasks.",
+      "DoMyDamnHW never changes Google Tasks.",
     ]);
     const explain = await propose(s, { action: "assignment.explain" });
     expect(explain.ok ? null : [explain.status, explain.code]).toEqual([422, "invalid_request"]);

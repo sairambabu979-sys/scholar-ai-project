@@ -109,7 +109,7 @@ export default async function DashboardPage() {
       <p className="small muted">
         Open a task to link its Canvas assignment, add details by hand or ask for AI help. Study
         packs are under Test prep. Nothing is sent to an AI provider until you approve a specific
-        request, and Scholar AI never changes your Google Tasks or submits Canvas work.
+        request, and DoMyDamnHW never changes your Google Tasks or submits Canvas work.
       </p>
     </>
   );

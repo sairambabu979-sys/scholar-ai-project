@@ -19,12 +19,12 @@ delete during the test.
 | 5   | Check the task due tomorrow                                                      | Dashboard shows tomorrow's date (no off-by-one)                                                         |
 | 6   | In Settings change timezone (e.g. to `Asia/Tokyo`), reload dashboard             | The task's **due date text does not change**; only "today" may shift                                    |
 | 7   | In Google Tasks, delete the throwaway task; press **Sync now**                   | It disappears from the dashboard                                                                        |
-| 8   | In Google Tasks, confirm nothing was modified by Scholar AI                      | No task edited, completed, or created                                                                   |
+| 8   | In Google Tasks, confirm nothing was modified by DoMyDamnHW                      | No task edited, completed, or created                                                                   |
 | 9   | Settings → **Disconnect…** (tick "delete imported tasks") → Confirm              | Notice says access was revoked at Google (or tells you to remove it manually if Google did not confirm) |
-| 10  | https://myaccount.google.com/connections                                         | Scholar AI's Tasks access is gone (sign-in access may remain)                                           |
+| 10  | https://myaccount.google.com/connections                                         | This app's Tasks access is gone (sign-in access may remain)                                             |
 | 11  | Connect Google Tasks again, then revoke it at the link above; press **Sync now** | Sync status shows **Reconnect required**; your tasks stay visible                                       |
 | 12  | Press **Reconnect Google Tasks** and approve                                     | Sync works again                                                                                        |
-| 13  | (If you have a second Google account) sign out and try to sign in with it        | Refused — by Google (not a test user) or by Scholar AI (not the allowed email)                          |
+| 13  | (If you have a second Google account) sign out and try to sign in with it        | Refused — by Google (not a test user) or by DoMyDamnHW (not the allowed email)                          |
 
 If step 3 shows "Google Tasks API is not enabled", enable it in Cloud Console and press Sync.
 If sync later says Google rejected the stored permission (often ~7 days in Testing status),

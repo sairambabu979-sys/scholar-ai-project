@@ -17,7 +17,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <header className="app-bar">
           <Link href="/dashboard" className="brand">
             <SchoolLogo />
-            <strong>Scholar AI</strong>
+            <strong>DoMyDamnHW</strong>
           </Link>
           <AppNavigation />
           <div className="app-user glass">

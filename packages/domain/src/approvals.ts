@@ -24,7 +24,7 @@ export const DEFERRED_ACTIONS: Record<string, string> = {};
 /** Actions this app will not perform. */
 export const RETIRED_ACTIONS: Record<string, string> = {
   "assignment.explain": "Concept explanations are part of test prep in this version.",
-  "task.complete": "Scholar AI never changes Google Tasks.",
+  "task.complete": "DoMyDamnHW never changes Google Tasks.",
 };
 
 export function isAssistanceAction(value: unknown): value is AssistanceAction {
@@ -178,7 +178,7 @@ export function evaluateAssistance(input: {
 
 export const POLICY_BLOCK_MESSAGE: Record<PolicyBlockReason, string> = {
   restricted_assessment:
-    "This is a quiz or test that is still open or upcoming. Scholar AI will not help answer it; use test prep to study, or list sources from your course material.",
+    "This is a quiz or test that is still open or upcoming. DoMyDamnHW will not help answer it; use test prep to study, or list sources from your course material.",
   course_mode_off:
     "AI assignment help is off for this course. Change the course mode in Settings, or use test prep to study.",
   course_mode_outline_only:

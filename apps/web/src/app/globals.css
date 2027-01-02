@@ -229,6 +229,7 @@ a:hover {
   font-size: var(--text-md);
   font-weight: 500;
   letter-spacing: -0.03em;
+  white-space: nowrap;
 }
 
 /* The logo's "A" is black, so it sits on white, as on the district's own site. */
@@ -278,6 +279,7 @@ a:hover {
   display: flex;
   height: 48px;
   min-width: 0;
+  max-width: 100%;
   align-items: center;
   justify-self: end;
   gap: 4px;
@@ -477,6 +479,11 @@ li + li {
       var(--day-4) 66%
     );
   color: #ffffff;
+}
+
+/* The site's name is one long word, and must not break in the middle. */
+.hero-wide {
+  --display-sans: calc(120 * var(--u));
 }
 
 /* A title the student or a teacher wrote can be long. */
@@ -1498,6 +1505,26 @@ fieldset {
     gap: 12px 8px;
   }
 
+  .app-bar .brand {
+    padding-right: 0;
+  }
+
+  /* On small phones the site's name has to share its row with Sign out. */
+  @media (max-width: 389px) {
+    .app-bar .brand-mark {
+      width: 72px;
+      padding-inline: 8px;
+    }
+
+    .app-bar .brand strong {
+      font-size: var(--text-base);
+    }
+
+    .app-user button.secondary {
+      padding-inline: 12px;
+    }
+  }
+
   html:has(.app-shell) {
     scroll-padding-top: 0;
   }
@@ -1537,6 +1564,10 @@ fieldset {
     --pages-w: max(calc(826 * var(--u)), 110cqw);
     min-height: 0;
     padding-bottom: calc(var(--overlap) + 0.12 * var(--pages-w));
+  }
+
+  .hero-wide {
+    --display-sans: calc(53 * var(--u));
   }
 
   .hero-item {

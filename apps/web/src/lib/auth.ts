@@ -11,7 +11,7 @@ function createAuth() {
   const env = serverEnv();
   const demoSignIn = env.integrationsMode === "mock" && !env.isProduction;
   return betterAuth({
-    appName: "Scholar AI",
+    appName: "DoMyDamnHW",
     baseURL: env.appUrl,
     secret: env.authSecret,
     trustedOrigins: [env.appOrigin],

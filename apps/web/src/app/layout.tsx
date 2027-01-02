@@ -4,7 +4,7 @@ import "./globals.css";
 import { serverEnv } from "@/lib/server-env";
 
 export const metadata: Metadata = {
-  title: "Scholar AI",
+  title: "DoMyDamnHW",
   description: "Approval-first academic planning from Google Tasks and Canvas context.",
 };
 
