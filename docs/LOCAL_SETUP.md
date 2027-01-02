@@ -109,7 +109,7 @@ DoMyDamnHW reads Canvas with **your own personal access token**. First check tha
 allows students to create one for their own use.
 
 1. In Canvas: **Account → Settings → Approved integrations → + New access token**. Name it
-   "DoMyDamnHW" and **set an expiry date**. Copy the token (Canvas shows it only once).
+   "Study planner" and **set an expiry date**. Copy the token (Canvas shows it only once).
 2. In `.env.local`:
 
    ```dotenv
