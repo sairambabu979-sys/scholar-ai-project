@@ -16,8 +16,8 @@ async function expectAccessiblePage(page: Page, path: string, heading?: string |
   const loaded = await logo.evaluate((img: HTMLImageElement) => img.naturalWidth);
   expect(loaded, `school logo on ${path}`).toBeGreaterThan(0);
 
-  // The narrowest phone in common use, then back to this project's own size.
-  for (const width of [320, 412]) {
+  // A folded phone, the narrowest one in common use, then back to this project's own size.
+  for (const width of [280, 320, 412]) {
     await page.setViewportSize({ width, height: 839 });
     const overflow = await page.evaluate(() => {
       // Real Canvas course and assignment names are far longer than the fixtures.
@@ -80,6 +80,22 @@ test("all app pages fit phone width without horizontal overflow and label contro
   await expectAccessiblePage(page, `/study/tests/${withPlan!.id}`);
   await expectAccessiblePage(page, `/study/plans/${withPlan!.plans[0]!.id}`);
   await expectAccessiblePage(page, "/no-such-page", "Page not found");
+});
+
+test("Sign out stays on the screen when the browser's text is enlarged", async ({ page }) => {
+  const devtools = await page.context().newCDPSession(page);
+  const signOut = page.getByRole("button", { name: "Sign out" });
+  // One and a half and two times the usual 16 px.
+  for (const standard of [24, 32]) {
+    await devtools.send("Page.setFontSizes", { fontSizes: { standard } });
+    for (const width of [280, 390]) {
+      await page.setViewportSize({ width, height: 839 });
+      await page.goto("/settings");
+      const box = (await signOut.boundingBox())!;
+      const right = box.x + box.width;
+      expect(right, `Sign out at ${width} px, ${standard} px text`).toBeLessThanOrEqual(width);
+    }
+  }
 });
 
 test("the hero reaches both edges of its column on a very wide screen", async ({ page }) => {

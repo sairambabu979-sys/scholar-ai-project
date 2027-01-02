@@ -1509,8 +1509,9 @@ fieldset {
     padding-right: 0;
   }
 
-  /* On small phones the site's name has to share its row with Sign out. */
-  @media (max-width: 389px) {
+  /* On small phones the site's name has to share its row with Sign out. Measured in em (390px at
+     normal size), because enlarged browser text leaves less room too. */
+  @media (max-width: 24.37em) {
     .app-bar .brand-mark {
       width: 72px;
       padding-inline: 8px;
@@ -1521,7 +1522,22 @@ fieldset {
     }
 
     .app-user button.secondary {
-      padding-inline: 12px;
+      padding-inline: 10px;
+    }
+  }
+
+  /* Below 320px, as on a folded phone, that row has less room still. */
+  @media (max-width: 19.99em) {
+    .app-bar .brand-mark {
+      width: 56px;
+    }
+
+    .app-bar .brand strong {
+      font-size: var(--text-sm);
+    }
+
+    .app-user button.secondary {
+      padding-inline: 4px;
     }
   }
 
@@ -1551,8 +1567,22 @@ fieldset {
     padding-left: 16px;
   }
 
-  /* No room beside the logo; Settings shows who is signed in. */
+  /* No room beside the logo; Settings shows who is signed in. If even that is not enough, the site's
+     name is cut short, so Sign out stays on the screen. */
   @media (max-width: 560px) {
+    .app-bar {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .app-bar .brand {
+      max-width: 100%;
+    }
+
+    .app-bar .brand strong {
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
     .app-user {
       padding-left: 4px;
     }
