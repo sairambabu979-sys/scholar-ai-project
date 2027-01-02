@@ -1536,7 +1536,15 @@ fieldset {
   }
 
   .app-nav-link {
-    padding: 0 12px;
+    min-width: 0;
+    padding: 0;
+  }
+
+  /* The room beside each word. It gives way on narrow phones, so the links stay inside the menu. */
+  .app-nav-link::before,
+  .app-nav-link::after {
+    width: 12px;
+    content: "";
   }
 
   .app-user {

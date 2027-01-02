@@ -16,13 +16,17 @@ async function expectAccessiblePage(page: Page, path: string, heading?: string |
   const loaded = await logo.evaluate((img: HTMLImageElement) => img.naturalWidth);
   expect(loaded, `school logo on ${path}`).toBeGreaterThan(0);
 
-  const overflow = await page.evaluate(() => {
-    // Real Canvas course and assignment names are far longer than the fixtures.
-    for (const o of document.querySelectorAll("option")) o.label = "Long course name ".repeat(12);
-    // Not innerWidth: phone emulation zooms out to fit wide content, so innerWidth grows with it.
-    return document.documentElement.scrollWidth - screen.width;
-  });
-  expect(overflow, `horizontal overflow on ${path}`).toBeLessThanOrEqual(0);
+  // The narrowest phone in common use, then back to this project's own size.
+  for (const width of [320, 412]) {
+    await page.setViewportSize({ width, height: 839 });
+    const overflow = await page.evaluate(() => {
+      // Real Canvas course and assignment names are far longer than the fixtures.
+      for (const o of document.querySelectorAll("option")) o.label = "Long course name ".repeat(12);
+      // Not innerWidth: phone emulation zooms out to fit wide content, so innerWidth grows with it.
+      return document.documentElement.scrollWidth - screen.width;
+    });
+    expect(overflow, `horizontal overflow on ${path} at ${width} px`).toBeLessThanOrEqual(0);
+  }
 
   // Every visible form control must have a label or aria-label.
   const unlabelled = await page.evaluate(() => {
