@@ -138,6 +138,59 @@ test("the menu, Sign out and the intro fit when text is enlarged on a phone", as
   }
 });
 
+test("form boxes, rows and Sign out stay in place when text is enlarged", async ({ page }) => {
+  const tasks: Array<{ id: string; title: string }> = (
+    await (await page.request.get("/api/v1/tasks?limit=100")).json()
+  ).data.items;
+  const lab = tasks.find((t) => t.title.includes("BIO 110")) ?? tasks[0];
+  const devtools = await page.context().newCDPSession(page);
+
+  for (const path of ["/dashboard", "/settings", `/tasks/${lab!.id}`]) {
+    for (const [standard, widths] of [
+      // Zooming a phone page to 200% halves its width.
+      [16, [195]],
+      // Text at 150% and 200% on phones, a small tablet and in computer windows.
+      [24, [280, 390, 960, 1280]],
+      [32, [390, 600, 960, 1280]],
+    ] as const) {
+      await devtools.send("Page.setFontSizes", { fontSizes: { standard } });
+      await page.goto(path);
+      for (const width of widths) {
+        await page.setViewportSize({ width, height: 839 });
+        const wrong = await page.evaluate((edge) => {
+          const found: string[] = [];
+          for (const el of document.querySelectorAll(
+            ":is(header, main) :is(h1, h2, h3, a, label, button, input, select, textarea)",
+          )) {
+            const { left, right } = el.getBoundingClientRect();
+            const card = el.closest(".card")?.getBoundingClientRect();
+            if (left < 0 || right > Math.min(edge, card?.right ?? edge)) {
+              found.push(`sticks out: ${el.outerHTML.slice(0, 80)}`);
+            }
+
+            // A row without room squeezes its words until their letters stand below each other.
+            // On a zoomed page some words are wider than the line, so there it proves nothing.
+            if (edge < 280) continue;
+            const texts = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+            while (texts.nextNode()) {
+              const text = texts.currentNode as Text;
+              for (const word of text.data.matchAll(/\w+/g)) {
+                const letters = document.createRange();
+                letters.setStart(text, word.index);
+                letters.setEnd(text, word.index + word[0].length);
+                const lines = new Set([...letters.getClientRects()].map(({ top }) => top));
+                if (lines.size > 1) found.push(`cut in two: ${word[0]}`);
+              }
+            }
+          }
+          return found;
+        }, width);
+        expect(wrong, `${path} at ${width} px, ${standard} px text`).toEqual([]);
+      }
+    }
+  }
+});
+
 test("the hero reaches both edges of its column on a very wide screen", async ({ page }) => {
   await page.setViewportSize({ width: 2560, height: 1440 });
   for (const path of ["/dashboard", "/study", "/onboarding", "/settings", "/no-such-page"]) {

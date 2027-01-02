@@ -311,6 +311,7 @@ a:hover {
 .bg-control {
   display: inline-flex;
   min-width: 0;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   margin: 0;
@@ -320,7 +321,6 @@ a:hover {
 
 .bg-control-label {
   font-weight: 600;
-  white-space: nowrap;
 }
 
 .bg-control-select {
@@ -366,7 +366,7 @@ a:hover {
 }
 
 .sync-strip h2 {
-  flex: 1;
+  flex: auto;
 }
 
 .sync-strip > :is(.sync-status, .notice) {
@@ -937,7 +937,7 @@ fieldset > div + div {
   display: grid;
   grid-template-columns: 6rem minmax(0, 320px);
   align-items: center;
-  gap: 16px;
+  gap: 4px 16px;
 }
 
 .availability-row > input {
@@ -960,6 +960,24 @@ fieldset > div + div {
 
 .mode-row > [role="status"] {
   grid-column: 1 / -1;
+}
+
+/* These measure the card in rem, so enlarged text counts as less room. */
+@container (max-width: 27.5rem) {
+  .mode-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .mode-row > label {
+    grid-column: 1 / -1;
+  }
+}
+
+@container (max-width: 14rem) {
+  .availability-row,
+  .mode-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .notice {
@@ -1099,7 +1117,7 @@ html:has(.app-shell) {
   font-weight: 500;
 }
 
-@container (max-width: 440px) {
+@container (max-width: 27.5rem) {
   .task-item {
     display: block;
   }
@@ -1294,7 +1312,7 @@ details > summary + * {
 /* Settings are peers, so group names on the left are the way to scan them. */
 .settings-group {
   display: grid;
-  grid-template-columns: 200px minmax(0, 1fr);
+  grid-template-columns: 12.5rem minmax(0, 1fr);
   gap: 0 var(--space-3);
   margin-bottom: var(--space-3);
   border-radius: var(--radius);
@@ -1458,7 +1476,8 @@ fieldset {
   }
 }
 
-@media (max-width: 900px) {
+/* Enlarged text needs the roomier layout in wider windows too: 50em is 800px at normal size, 1200px at 150%. */
+@media (max-width: 900px), (max-width: 50em) {
   /* Fingers need taller controls than a mouse pointer. */
   :root {
     --control: 48px;
@@ -1652,14 +1671,6 @@ fieldset {
     padding: 16px 20px;
   }
 
-  .mode-row {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-
-  .mode-row > label {
-    grid-column: 1 / -1;
-  }
-
   .steps > li {
     display: block;
   }
@@ -1677,6 +1688,14 @@ fieldset {
 
   .steps-end {
     margin-left: 0;
+  }
+}
+
+/* A card inside a tinted box leaves its fields no room here, so the box reaches the screen's edges. */
+@media (max-width: 18.5em) {
+  .settings-group {
+    margin-inline: calc(-1 * var(--gutter));
+    padding-inline: 8px;
   }
 }
 

@@ -422,7 +422,7 @@ function RequestForm({ taskId, view }: { taskId: string; view: TaskAssistanceVie
             <option value="standard">Standard</option>
           </select>
         </div>
-        <div className="field" style={{ flex: 1, minWidth: 200 }}>
+        <div className="field" style={{ flex: 1, minWidth: "min(200px, 100%)" }}>
           <label htmlFor="req-focus">Focus (optional)</label>
           <input
             id="req-focus"
