@@ -19,10 +19,10 @@ import {
   formatInstant,
   hashCanonical,
   isValidDateOnly,
+  localDate,
   looksLikeTest,
   parseAvailability,
   selectCourseMaterial,
-  todayInTimeZone,
   type DateOnly,
   type TestDate,
 } from "@scholar/domain";
@@ -122,8 +122,8 @@ export function testDateJson(d: TestDate): TestDateJson {
   return d;
 }
 
-export function testDateLabel(d: TestDateJson, tz: string): string {
-  if (d.kind === "instant") return formatInstant(new Date(d.at), tz);
+export function testDateLabel(d: TestDateJson): string {
+  if (d.kind === "instant") return formatInstant(new Date(d.at));
   if (d.kind === "date") return `${formatDateOnly(d.date)} (time unknown)`;
   return "Date unknown";
 }
@@ -166,9 +166,9 @@ const courseLabel = (c: { name: string; courseCode: string | null }) =>
 
 export async function listTestCandidates(
   db: Db,
-  input: { userId: string; now: Date; timeZone: string },
+  input: { userId: string; now: Date },
 ): Promise<TestCandidate[]> {
-  const today = todayInTimeZone(input.now, input.timeZone);
+  const today = localDate(input.now);
   const confirmed = await db.upcomingTest.findMany({
     where: { userId: input.userId, sourceId: { not: null } },
     select: { source: true, sourceId: true },
@@ -208,7 +208,7 @@ export async function listTestCandidates(
       courseId: q.course.id,
       courseName: courseLabel(q.course),
       date,
-      dateLabel: testDateLabel(date, input.timeZone),
+      dateLabel: testDateLabel(date),
       why: "A Canvas quiz assignment (its due time is used as the test time).",
     });
   }
@@ -245,7 +245,7 @@ export async function listTestCandidates(
       courseId: e.course.id,
       courseName: courseLabel(e.course),
       date,
-      dateLabel: testDateLabel(date, input.timeZone),
+      dateLabel: testDateLabel(date),
       why: "A Canvas calendar event whose title mentions a test, exam, quiz or midterm.",
     });
   }
@@ -275,7 +275,7 @@ export async function listTestCandidates(
       courseId: null,
       courseName: null,
       date,
-      dateLabel: testDateLabel(date, input.timeZone),
+      dateLabel: testDateLabel(date),
       why: "A Google task whose title mentions a test, exam, quiz or midterm (Google gives a date only).",
     });
   }
@@ -500,7 +500,6 @@ async function loadTestRow(db: Db | Prisma.TransactionClient, userId: string, te
 function toTestView(
   t: NonNullable<Awaited<ReturnType<typeof loadTestRow>>>,
   plans: TestView["plans"],
-  tz: string,
 ): TestView {
   const date = testDateJson(testDateOf(t));
   return {
@@ -510,7 +509,7 @@ function toTestView(
     sourceId: t.sourceId,
     course: t.course ? { id: t.course.id, name: courseLabel(t.course) } : null,
     date,
-    dateLabel: testDateLabel(date, tz),
+    dateLabel: testDateLabel(date),
     topics: t.topics,
     createdAt: t.createdAt.toISOString(),
     plans,
@@ -526,7 +525,7 @@ async function plansFor(db: Db, userId: string, testId: string): Promise<TestVie
   return rows.map((p) => ({ ...p, createdAt: p.createdAt.toISOString() }));
 }
 
-export async function listTests(db: Db, userId: string, tz: string): Promise<TestView[]> {
+export async function listTests(db: Db, userId: string): Promise<TestView[]> {
   const rows = await db.upcomingTest.findMany({
     where: { userId },
     orderBy: { createdAt: "desc" },
@@ -536,7 +535,7 @@ export async function listTests(db: Db, userId: string, tz: string): Promise<Tes
   const out: TestView[] = [];
   for (const r of rows) {
     const t = await loadTestRow(db, userId, r.id);
-    if (t) out.push(toTestView(t, await plansFor(db, userId, r.id), tz));
+    if (t) out.push(toTestView(t, await plansFor(db, userId, r.id)));
   }
   return out;
 }
@@ -610,7 +609,7 @@ export interface TestDetailView {
 
 export async function getTestDetail(
   db: Db,
-  input: { userId: string; testId: string; timeZone: string },
+  input: { userId: string; testId: string },
 ): Promise<TestDetailView | null> {
   const t = await loadTestRow(db, input.userId, input.testId);
   if (!t) return null;
@@ -650,7 +649,7 @@ export async function getTestDetail(
     if (v) proposals.push(v);
   }
   return {
-    test: toTestView(t, await plansFor(db, input.userId, t.id), input.timeZone),
+    test: toTestView(t, await plansFor(db, input.userId, t.id)),
     material,
     proposals,
   };
@@ -964,10 +963,6 @@ export async function scheduleFor(
   tx: Db | Prisma.TransactionClient,
   input: { userId: string; testId: string; topics: string[]; now: Date },
 ) {
-  const user = await tx.user.findUniqueOrThrow({
-    where: { id: input.userId },
-    select: { timezone: true },
-  });
   const prefs = await tx.preference.findFirst({
     where: { userId: input.userId },
     select: { studyAvailability: true },
@@ -979,7 +974,6 @@ export async function scheduleFor(
   const parsed = parseAvailability(prefs?.studyAvailability ?? null);
   return computeStudySchedule({
     now: input.now,
-    timeZone: user.timezone ?? "UTC",
     // Stored availability is validated on write; anything unreadable counts as none.
     availability: parsed.ok
       ? parsed.availability
@@ -1273,7 +1267,7 @@ export async function getStudyPlanView(
   };
 }
 
-/** Recompute the schedule from current availability, timezone and test date. No AI call. */
+/** Recompute the schedule from current availability and test date. No AI call. */
 export async function rescheduleStudyPlan(
   db: Db,
   input: { userId: string; planId: string; now: Date; requestId?: string },

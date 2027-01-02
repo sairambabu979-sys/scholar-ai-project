@@ -1,5 +1,5 @@
 import { expect, test, type Locator } from "@playwright/test";
-import { ALICE_STATE, BOB_STATE, pageAs, sameOriginHeaders } from "./helpers.ts";
+import { ALICE_STATE, BOB_STATE, sameOriginHeaders } from "./helpers.ts";
 
 /**
  * Test prep in mock mode (plan v2 Phase 8): availability → confirm a suggested test → approve
@@ -153,24 +153,18 @@ test("the API keeps test prep and assignment help apart, and other owners out (A
   await ctx.close();
 });
 
-test("exact test times use the profile timezone even when the browser timezone differs", async ({
-  browser,
-}, testInfo) => {
-  // Alice's profile is America/New_York; run the browser in Asia/Tokyo.
-  const page = await pageAs(browser, testInfo, ALICE_STATE, "Asia/Tokyo");
+test("an exact test time is saved as typed, by the computer's clock", async ({ page }) => {
   await page.goto("/study");
   const manual = page.getByTestId("confirm-manual");
   await manual.getByLabel("Exact date and time").check();
-  await expect(manual.getByLabel("Date and time (America/New_York)")).toBeVisible();
   const submit = manual.getByRole("button", { name: "Add test" });
   await untilEnabled(async () => {
     await manual.getByLabel("Title").fill("Physics Midterm");
-    await manual.getByLabel("Date and time (America/New_York)").fill("2026-11-10T18:00");
+    await manual.getByLabel("Date and time", { exact: true }).fill("2026-11-10T18:00");
   }, submit);
   await submit.click();
   await page.waitForURL(/\/study\/tests\/.+$/);
   const testId = page.url().split("/").pop()!;
   const detail = (await (await page.request.get(`/api/v1/tests/${testId}`)).json()).data;
   expect(detail.test.date).toEqual({ kind: "instant", at: "2026-11-10T23:00:00.000Z" });
-  await page.context().close();
 });

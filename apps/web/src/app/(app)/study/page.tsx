@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { getProfile, listOwnedCourses } from "@scholar/db";
-import { todayInTimeZone } from "@scholar/domain";
+import { listOwnedCourses } from "@scholar/db";
+import { localDate } from "@scholar/domain";
 import { listTestCandidates, listTests } from "@scholar/services";
 import { requirePageUser } from "@/lib/session";
 import { db } from "@/lib/db";
@@ -19,19 +19,17 @@ const SOURCE_LABEL: Record<string, string> = {
 
 export default async function StudyPage() {
   const user = await requirePageUser();
-  const profile = await getProfile(db(), user.id);
-  const tz = profile?.timezone ?? "UTC";
   const now = new Date();
   const [confirmed, candidates, courses] = await Promise.all([
-    listTests(db(), user.id, tz),
-    listTestCandidates(db(), { userId: user.id, now, timeZone: tz }),
+    listTests(db(), user.id),
+    listTestCandidates(db(), { userId: user.id, now }),
     listOwnedCourses(db(), user.id),
   ]);
   // The next test leads; undated ones follow and finished ones come last.
-  const today = todayInTimeZone(now, tz);
+  const today = localDate(now);
   const tests = confirmed
     .map((t) => {
-      const day = testDay(t.date, tz);
+      const day = testDay(t.date);
       return { ...t, day, past: day !== null && day < today };
     })
     .sort(
@@ -106,7 +104,7 @@ export default async function StudyPage() {
                     </span>
                   </summary>
                   <p className="small muted">{c.why}</p>
-                  <ConfirmTestForm candidate={c} courses={courseOptions} timeZone={tz} />
+                  <ConfirmTestForm candidate={c} courses={courseOptions} />
                 </details>
               ))}
             </div>
@@ -115,7 +113,7 @@ export default async function StudyPage() {
         <div className="side">
           <section className="card card-quiet stack" aria-labelledby="manual-heading">
             <h2 id="manual-heading">Add a test yourself</h2>
-            <ConfirmTestForm candidate={null} courses={courseOptions} timeZone={tz} />
+            <ConfirmTestForm candidate={null} courses={courseOptions} />
           </section>
           <section className="card card-quiet">
             <h2>How it works</h2>

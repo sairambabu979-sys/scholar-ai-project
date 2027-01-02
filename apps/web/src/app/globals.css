@@ -971,34 +971,8 @@ fieldset > div + div {
   padding: var(--space-2);
 }
 
-/* Only the browser knows its timezone, so this appears after the page does. It comes last and floats
-   at the bottom of the screen, so nothing above it moves. */
-.timezone-notice {
-  width: fit-content;
-  gap: 8px 16px;
-  margin: 32px auto 0;
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.12);
-}
-
-/* In a window both narrow and low, such as one zoomed to 400%, it would cover the whole page. */
-@media (min-width: 640px), (min-height: 480px) {
-  .timezone-notice {
-    position: sticky;
-    z-index: 1;
-    bottom: 16px;
-  }
-
-  /* Keeps whatever Tab moves to from stopping behind the notice. */
-  html:has(.timezone-notice) {
-    scroll-padding-bottom: min(304px, 50vh);
-  }
-}
-
-/* The notice makes the page taller. Where scrollbars take up room, this keeps a new one from
-   narrowing the page. */
+/* Whatever Tab moves to stops below the menu, not behind it. */
 html:has(.app-shell) {
-  scrollbar-gutter: stable;
-  /* Whatever Tab moves to stops below the menu, not behind it. */
   scroll-padding-top: 104px;
 }
 

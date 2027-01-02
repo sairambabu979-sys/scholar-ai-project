@@ -1,7 +1,7 @@
 /**
- * Idempotent SYNTHETIC demo seed (mock mode only). Creates two demo students in different
- * timezones so date handling and two-user isolation can be exercised. No real coursework,
- * no provider connections. Refuses to run in production or live mode.
+ * Idempotent SYNTHETIC demo seed (mock mode only). Creates two demo students so two-user
+ * isolation can be exercised. No real coursework, no provider connections. Refuses to run in
+ * production or live mode.
  */
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -17,7 +17,7 @@ export async function seedDemo(db: Db, demoPassword: string): Promise<{ users: n
   for (const u of DEMO_USERS) {
     const user = await db.user.upsert({
       where: { email: u.email },
-      create: { email: u.email, name: u.name, emailVerified: true, timezone: u.timezone },
+      create: { email: u.email, name: u.name, emailVerified: true },
       update: { name: u.name },
       select: { id: true },
     });

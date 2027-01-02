@@ -2,7 +2,7 @@
 import { useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import type { MaterialOption, StudyPlanView, TestCandidate, TestDateJson } from "@scholar/services";
-import { instantToTimeZoneInput, timeZoneInputToInstant } from "@scholar/domain";
+import { instantToLocalInput, localInputToInstant } from "@scholar/domain";
 import { apiFetch, ClientApiError } from "./api-client";
 
 const noopSubscribe = () => () => undefined;
@@ -24,14 +24,13 @@ const splitTopics = (s: string) =>
 
 type DateKind = TestDateJson["kind"];
 
-/** "2026-11-10T15:00:00.000Z" → value for `<input type="datetime-local">` in `timeZone`. */
-function toZoneInput(iso: string, timeZone: string): string {
-  return instantToTimeZoneInput(new Date(iso), timeZone);
+/** "2026-11-10T15:00:00.000Z" → value for `<input type="datetime-local">`. */
+function toLocalInput(iso: string): string {
+  return instantToLocalInput(new Date(iso));
 }
 
 function DateFields(props: {
   idPrefix: string;
-  timeZone: string;
   kind: DateKind;
   setKind: (k: DateKind) => void;
   local: string;
@@ -61,7 +60,7 @@ function DateFields(props: {
       ))}
       {props.kind === "instant" ? (
         <label>
-          Date and time ({props.timeZone}){" "}
+          Date and time{" "}
           <input
             type="datetime-local"
             value={props.local}
@@ -85,9 +84,9 @@ function DateFields(props: {
   );
 }
 
-function dateBody(kind: DateKind, local: string, date: string, timeZone: string): TestDateJson {
+function dateBody(kind: DateKind, local: string, date: string): TestDateJson {
   if (kind === "instant") {
-    const at = timeZoneInputToInstant(local, timeZone);
+    const at = localInputToInstant(local);
     if (!at) throw new Error("Enter a valid test date and time.");
     return { kind, at: at.toISOString() };
   }
@@ -99,7 +98,6 @@ function dateBody(kind: DateKind, local: string, date: string, timeZone: string)
 export function ConfirmTestForm(props: {
   candidate: TestCandidate | null;
   courses: Array<{ id: string; label: string }>;
-  timeZone: string;
 }) {
   const router = useRouter();
   const hydrated = useHydrated();
@@ -108,9 +106,7 @@ export function ConfirmTestForm(props: {
   const [title, setTitle] = useState(c?.title ?? "");
   const [courseId, setCourseId] = useState(c?.courseId ?? "");
   const [kind, setKind] = useState<DateKind>(c?.date.kind ?? "date");
-  const [local, setLocal] = useState(
-    c?.date.kind === "instant" ? toZoneInput(c.date.at, props.timeZone) : "",
-  );
+  const [local, setLocal] = useState(c?.date.kind === "instant" ? toLocalInput(c.date.at) : "");
   const [date, setDate] = useState(c?.date.kind === "date" ? c.date.date : "");
   const [topics, setTopics] = useState("");
   const [status, setStatus] = useState<string | null>(null);
@@ -130,11 +126,9 @@ export function ConfirmTestForm(props: {
           courseId: courseId || null,
           // Keep Canvas's exact instant unless the owner changed it.
           date:
-            c?.date.kind === "instant" &&
-            kind === "instant" &&
-            local === toZoneInput(c.date.at, props.timeZone)
+            c?.date.kind === "instant" && kind === "instant" && local === toLocalInput(c.date.at)
               ? c.date
-              : dateBody(kind, local, date, props.timeZone),
+              : dateBody(kind, local, date),
           topics: splitTopics(topics),
         },
       });
@@ -164,7 +158,6 @@ export function ConfirmTestForm(props: {
       </label>
       <DateFields
         idPrefix={id}
-        timeZone={props.timeZone}
         kind={kind}
         setKind={setKind}
         local={local}
@@ -190,17 +183,12 @@ export function ConfirmTestForm(props: {
   );
 }
 
-export function EditTestForm(props: {
-  testId: string;
-  date: TestDateJson;
-  topics: string[];
-  timeZone: string;
-}) {
+export function EditTestForm(props: { testId: string; date: TestDateJson; topics: string[] }) {
   const router = useRouter();
   const hydrated = useHydrated();
   const [kind, setKind] = useState<DateKind>(props.date.kind);
   const [local, setLocal] = useState(
-    props.date.kind === "instant" ? toZoneInput(props.date.at, props.timeZone) : "",
+    props.date.kind === "instant" ? toLocalInput(props.date.at) : "",
   );
   const [date, setDate] = useState(props.date.kind === "date" ? props.date.date : "");
   const [topics, setTopics] = useState(props.topics.join(", "));
@@ -212,7 +200,7 @@ export function EditTestForm(props: {
     try {
       const r = await apiFetch<{ invalidated: number }>(`/tests/${props.testId}`, {
         method: "PATCH",
-        body: { date: dateBody(kind, local, date, props.timeZone), topics: splitTopics(topics) },
+        body: { date: dateBody(kind, local, date), topics: splitTopics(topics) },
       });
       setStatus(
         r.invalidated
@@ -229,7 +217,6 @@ export function EditTestForm(props: {
     <form onSubmit={submit} className="stack" data-testid="edit-test">
       <DateFields
         idPrefix="edit"
-        timeZone={props.timeZone}
         kind={kind}
         setKind={setKind}
         local={local}
@@ -578,8 +565,8 @@ export function AvailabilityForm(props: {
   return (
     <form onSubmit={submit} className="stack small" data-testid="availability-form">
       <p className="muted">
-        When you can study each week, in your timezone (24-hour, e.g. 18:00-20:00, 21:00-22:00).
-        Study schedules only use these times and never reach a test.
+        When you can study each week (24-hour, e.g. 18:00-20:00, 21:00-22:00). Study schedules only
+        use these times and never reach a test.
       </p>
       {Object.entries(DAY_LABEL).map(([d, label]) => (
         <label key={d} className="availability-row">

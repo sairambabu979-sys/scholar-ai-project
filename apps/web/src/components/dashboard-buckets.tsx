@@ -22,7 +22,6 @@ export function DashboardBuckets(props: {
   sections: Section[];
   groups: Record<DashboardBucket, DashboardTask[]>;
   today: DateOnly;
-  timeZone: string;
   children: React.ReactNode;
 }) {
   const [limit, setLimit] = useState<LimitValue>("5");
@@ -60,7 +59,7 @@ export function DashboardBuckets(props: {
               <>
                 <ul className="task-list">
                   {visible.map((t) => (
-                    <TaskItem key={t.id} task={t} today={props.today} timeZone={props.timeZone} />
+                    <TaskItem key={t.id} task={t} today={props.today} />
                   ))}
                 </ul>
                 {items.length > cap ? (

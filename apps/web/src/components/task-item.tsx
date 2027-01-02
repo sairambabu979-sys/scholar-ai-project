@@ -18,32 +18,20 @@ export type DashboardTask = TaskView & {
 type Due = { tone: "late" | "today" | "later" | "none"; lead: string; when?: string };
 
 /** How urgent it is leads; the exact date follows. */
-function dueLabel(deadline: EffectiveDeadline | null, today: DateOnly, tz: string): Due {
+function dueLabel(deadline: EffectiveDeadline | null, today: DateOnly): Due {
   if (!deadline) return { tone: "none", lead: "No due date" };
   const d = daysBetween(today, deadline.date);
-  const when = deadline.instant
-    ? formatInstant(deadline.instant, tz)
-    : formatDateOnly(deadline.date);
+  const when = deadline.instant ? formatInstant(deadline.instant) : formatDateOnly(deadline.date);
   if (d > 1) return { tone: "later", lead: `Due ${when}` };
   const tone = d < 0 ? "late" : d === 0 ? "today" : "later";
   return { tone, lead: dueInWords(today, deadline.date), when };
 }
 
 /** Task text is untrusted provider content: rendered as escaped plain text only. */
-export function TaskItem({
-  task,
-  today,
-  timeZone,
-}: {
-  task: DashboardTask;
-  today: DateOnly;
-  timeZone: string;
-}) {
+export function TaskItem({ task, today }: { task: DashboardTask; today: DateOnly }) {
   const d = task.deadline;
   const due: Due =
-    task.status === "completed"
-      ? { tone: "none", lead: "Completed" }
-      : dueLabel(d, today, timeZone);
+    task.status === "completed" ? { tone: "none", lead: "Completed" } : dueLabel(d, today);
   return (
     <li className="task-item" data-testid="task-item" data-task-id={task.id}>
       <div className="task-title">

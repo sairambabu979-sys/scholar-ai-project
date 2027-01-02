@@ -22,7 +22,7 @@ afterAll(() => db.$disconnect());
 
 async function setup(opts: { taskPageSize?: number } = {}) {
   const clock = new FixedClock("2026-11-04T15:00:00.000Z");
-  const user = await createUser(db, "student@scholar.example", "America/New_York");
+  const user = await createUser(db, "student@scholar.example");
   const integration = await createMockIntegration(db, user.id);
   const client = new MockGoogleTasksClient(buildMockGoogleTasksDataset("2026-11-04"), {
     clock,

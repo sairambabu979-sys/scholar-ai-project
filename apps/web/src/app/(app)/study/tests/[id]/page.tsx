@@ -1,8 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
-import { getProfile } from "@scholar/db";
-import { daysBetween, todayInTimeZone } from "@scholar/domain";
+import { daysBetween, localDate } from "@scholar/domain";
 import { AI_DATA_USE_NOTICE, getTestDetail, hasAiConsent } from "@scholar/services";
 import { requirePageUser } from "@/lib/session";
 import { db } from "@/lib/db";
@@ -25,12 +24,10 @@ export default async function TestPage(props: { params: Promise<{ id: string }> 
   const user = await requirePageUser();
   const { id } = await props.params;
   if (!z.uuid().safeParse(id).success) notFound();
-  const profile = await getProfile(db(), user.id);
-  const tz = profile?.timezone ?? "UTC";
-  const detail = await getTestDetail(db(), { userId: user.id, testId: id, timeZone: tz });
+  const detail = await getTestDetail(db(), { userId: user.id, testId: id });
   if (!detail) notFound();
   const { test, material, proposals } = detail;
-  const day = testDay(test.date, tz);
+  const day = testDay(test.date);
   const ai = aiAvailability();
   const consent = await hasAiConsent(db(), user.id);
   const inFlight = proposals.some((p) => p.status === "approved" || p.status === "executing");
@@ -41,7 +38,7 @@ export default async function TestPage(props: { params: Promise<{ id: string }> 
         label="Test overview"
         title={test.title}
         titleTestId="test-title"
-        now={countdown(day === null ? null : daysBetween(todayInTimeZone(new Date(), tz), day))}
+        now={countdown(day === null ? null : daysBetween(localDate(new Date()), day))}
         back={{ href: "/study", label: "Test prep" }}
       >
         <p className="hero-lead">{test.course ? test.course.name : "No course"}</p>
@@ -94,7 +91,7 @@ export default async function TestPage(props: { params: Promise<{ id: string }> 
         <div className="side">
           <section className="card card-quiet stack" aria-labelledby="details-heading">
             <h2 id="details-heading">Test details</h2>
-            <EditTestForm testId={test.id} date={test.date} topics={test.topics} timeZone={tz} />
+            <EditTestForm testId={test.id} date={test.date} topics={test.topics} />
           </section>
         </div>
       </div>

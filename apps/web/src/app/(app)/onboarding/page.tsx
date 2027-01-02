@@ -1,8 +1,6 @@
-import { listTimeZones } from "@scholar/domain";
 import { requirePageUser } from "@/lib/session";
 import { loadAccountState } from "@/lib/account-state";
 import { Hero } from "@/components/hero";
-import { TimezoneForm } from "@/components/timezone-form";
 import { GoogleTasksConnection } from "@/components/google-tasks-connection";
 import { GoogleCallbackNotice } from "@/components/google-callback-notice";
 import { CanvasConnection } from "@/components/canvas-connection";
@@ -15,7 +13,7 @@ export default async function OnboardingPage(props: {
 }) {
   const user = await requirePageUser();
   const state = await loadAccountState(user.id);
-  const { profile, activeGoogle } = state;
+  const { activeGoogle } = state;
   const { google, reason } = await props.searchParams;
   const hasSelection = Boolean(activeGoogle?.taskLists.some((l) => l.selected));
 
@@ -29,16 +27,6 @@ export default async function OnboardingPage(props: {
       <GoogleCallbackNotice google={google} reason={reason} />
       <div className="split">
         <ol className="steps">
-          <li>
-            <section className="card" aria-labelledby="tz-heading">
-              <h2 id="tz-heading">Your timezone</h2>
-              <p className="small muted">
-                Used to decide what is due “today”. Google Tasks due dates are calendar dates and
-                are never shifted by timezone.
-              </p>
-              <TimezoneForm current={profile.timezone} zones={listTimeZones([profile.timezone])} />
-            </section>
-          </li>
           <li aria-current={hasSelection ? undefined : "step"}>
             <section className="card" aria-labelledby="gt-heading">
               <h2 id="gt-heading">Connect Google Tasks</h2>

@@ -94,7 +94,7 @@ export interface MatchAssignment {
   courseName: string;
   courseCode: string | null;
   courseExternalId: string;
-  /** Due date in the student's timezone, if any. */
+  /** Local due date, if any. */
   dueDate: DateOnly | null;
   available: boolean;
 }

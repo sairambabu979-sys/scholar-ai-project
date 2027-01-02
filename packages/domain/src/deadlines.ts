@@ -3,7 +3,7 @@
  * explicit local override → student-effective Canvas due instant → Google date-only due date.
  * Provider values are never overwritten; every source stays visible.
  */
-import { todayInTimeZone, type DateOnly } from "./dates.ts";
+import { localDate, type DateOnly } from "./dates.ts";
 
 export type DeadlineSource = "manual" | "canvas" | "google";
 
@@ -16,7 +16,7 @@ export interface DeadlineInputs {
 
 export interface EffectiveDeadline {
   source: DeadlineSource;
-  /** Calendar date in the student's timezone (used for dashboard buckets). */
+  /** Local calendar date (used for dashboard buckets). */
   date: DateOnly;
   /** Exact instant when the source has one (Canvas or a manual time). */
   instant: Date | null;
@@ -24,15 +24,12 @@ export interface EffectiveDeadline {
   conflicts: Array<{ source: DeadlineSource; date: DateOnly }>;
 }
 
-export function effectiveDeadline(
-  inputs: DeadlineInputs,
-  timeZone: string,
-): EffectiveDeadline | null {
+export function effectiveDeadline(inputs: DeadlineInputs): EffectiveDeadline | null {
   const candidates: Array<{ source: DeadlineSource; date: DateOnly; instant: Date | null }> = [];
   if (inputs.manualDueAt)
     candidates.push({
       source: "manual",
-      date: todayInTimeZone(inputs.manualDueAt, timeZone),
+      date: localDate(inputs.manualDueAt),
       instant: inputs.manualDueAt,
     });
   else if (inputs.manualDueDate)
@@ -40,7 +37,7 @@ export function effectiveDeadline(
   if (inputs.canvasDueAt)
     candidates.push({
       source: "canvas",
-      date: todayInTimeZone(inputs.canvasDueAt, timeZone),
+      date: localDate(inputs.canvasDueAt),
       instant: inputs.canvasDueAt,
     });
   if (inputs.googleDueDate)

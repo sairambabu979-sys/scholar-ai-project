@@ -1,6 +1,5 @@
 import { notFound } from "next/navigation";
 import { z } from "zod";
-import { getProfile } from "@scholar/db";
 import { formatInstant } from "@scholar/domain";
 import { getStudyPlanView } from "@scholar/services";
 import { requirePageUser } from "@/lib/session";
@@ -21,8 +20,6 @@ export default async function StudyPlanPage(props: { params: Promise<{ id: strin
   const user = await requirePageUser();
   const { id } = await props.params;
   if (!z.uuid().safeParse(id).success) notFound();
-  const profile = await getProfile(db(), user.id);
-  const tz = profile?.timezone ?? "UTC";
   const plan = await getStudyPlanView(db(), user.id, id);
   if (!plan) notFound();
   const now = new Date();
@@ -63,7 +60,7 @@ export default async function StudyPlanPage(props: { params: Promise<{ id: strin
           {plan.simulated ? "from the mock provider (no model was called)" : `by ${plan.model}`}
         </p>
         <p className="hero-fact">
-          <span>Generated {formatInstant(new Date(plan.createdAt), tz)}</span>
+          <span>Generated {formatInstant(new Date(plan.createdAt))}</span>
         </p>
       </Hero>
 
@@ -82,7 +79,7 @@ export default async function StudyPlanPage(props: { params: Promise<{ id: strin
             </p>
             {plan.schedule.limit ? (
               <p className="small muted">
-                No session reaches {formatInstant(new Date(plan.schedule.limit), tz)} (the test).
+                No session reaches {formatInstant(new Date(plan.schedule.limit))} (the test).
               </p>
             ) : null}
             {plan.schedule.sessions.length ? (
@@ -90,8 +87,8 @@ export default async function StudyPlanPage(props: { params: Promise<{ id: strin
                 {plan.schedule.sessions.map((s) => (
                   <li key={s.startsAt} aria-current={s === next ? "step" : undefined}>
                     <strong>
-                      {formatInstant(new Date(s.startsAt), tz)}–
-                      {formatInstant(new Date(s.endsAt), tz).split(", ").pop()}
+                      {formatInstant(new Date(s.startsAt))}–
+                      {formatInstant(new Date(s.endsAt)).split(", ").pop()}
                     </strong>{" "}
                     {s.focus} {s === next ? <span className="badge">next</span> : null}
                   </li>

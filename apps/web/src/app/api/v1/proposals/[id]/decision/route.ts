@@ -3,7 +3,7 @@ import { systemClock } from "@scholar/domain";
 import { decideProposal } from "@scholar/services";
 import { apiRoute, ApiError, outcomeResponse, parseId, readJson } from "@/lib/api";
 import { db } from "@/lib/db";
-import { aiAvailability, userTimeZone } from "@/lib/services";
+import { aiAvailability } from "@/lib/services";
 
 export const dynamic = "force-dynamic";
 
@@ -42,7 +42,6 @@ export const POST = apiRoute<{ id: string }>(
         decision: input.decision,
         expectedHash: input.expectedHash,
         idempotencyKey: key,
-        timeZone: await userTimeZone(user.id),
         requestId,
       },
     );

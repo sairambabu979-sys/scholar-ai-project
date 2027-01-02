@@ -121,7 +121,6 @@ export interface CreateProposalInput {
   action: string;
   parameters?: { length?: "brief" | "standard"; focus?: string | null; studentText?: string };
   maxCostUsd?: string;
-  timeZone: string;
   requestId?: string;
 }
 
@@ -213,7 +212,6 @@ export async function createAssistanceProposal(
         userId: input.userId,
         taskId: input.taskId,
         now: deps.now,
-        timeZone: input.timeZone,
         action,
       });
       if (!ctx) return abort(NOT_FOUND());

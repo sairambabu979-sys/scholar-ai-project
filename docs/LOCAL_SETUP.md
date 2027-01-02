@@ -31,7 +31,7 @@ npm run doctor
 ```
 
 Skipping `npm ci` keeps the old database client, which can write values the updated database
-no longer expects (for example a "UTC" timezone for new accounts).
+no longer expects.
 
 ## 2. Try it in mock mode (no accounts needed)
 
@@ -143,7 +143,7 @@ gets a source list, never answers, and changing a mode cancels that course's ope
 ## 6. Test prep
 
 1. In **Settings → Weekly study availability**, enter when you can study each day (for example
-   `18:00-20:00, 21:00-22:00`, in your timezone).
+   `18:00-20:00, 21:00-22:00`).
 2. Open **Test prep**. DoMyDamnHW suggests tests from Canvas quizzes, Canvas calendar events and
    Google tasks that mention a test, exam, quiz or midterm. Check the date before you confirm —
    Google Tasks only gives a date, and a Canvas quiz's due time is used as its time. If you

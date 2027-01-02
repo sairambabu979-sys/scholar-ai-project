@@ -1,16 +1,19 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   EMPTY_AVAILABILITY,
   computeStudySchedule,
-  instantToTimeZoneInput,
+  instantToLocalInput,
+  localInputToInstant,
+  localTimeToInstant,
   looksLikeTest,
   parseAvailability,
   sessionFocuses,
-  timeZoneInputToInstant,
-  zonedTimeToInstant,
   type WeeklyAvailability,
 } from "@scholar/domain";
 
+afterEach(() => vi.unstubAllEnvs());
+
+/** The clock the tests run by (vitest.config.ts). */
 const NY = "America/New_York";
 const every = (start: string, end: string): WeeklyAvailability => ({
   mon: [{ start, end }],
@@ -28,45 +31,33 @@ const localDate = (d: Date, tz: string) =>
 
 describe("local time → instant (DST-aware)", () => {
   it("converts ordinary local times with the right offset on each side of a DST change", () => {
-    expect(zonedTimeToInstant("2026-03-07", 18 * 60, NY).toISOString()).toBe(
+    expect(localTimeToInstant("2026-03-07", 18 * 60).toISOString()).toBe(
       "2026-03-07T23:00:00.000Z",
     );
-    expect(zonedTimeToInstant("2026-03-09", 18 * 60, NY).toISOString()).toBe(
+    expect(localTimeToInstant("2026-03-09", 18 * 60).toISOString()).toBe(
       "2026-03-09T22:00:00.000Z",
     );
-    expect(zonedTimeToInstant("2026-07-01", 0, "Asia/Tokyo").toISOString()).toBe(
-      "2026-06-30T15:00:00.000Z",
-    );
+    vi.stubEnv("TZ", "Asia/Tokyo");
+    expect(localTimeToInstant("2026-07-01", 0).toISOString()).toBe("2026-06-30T15:00:00.000Z");
   });
 
   it("moves a nonexistent time forward and takes the first of a repeated time", () => {
     // 02:30 does not exist on 2026-03-08 in New York: it becomes 03:30 EDT.
-    expect(zonedTimeToInstant("2026-03-08", 150, NY).toISOString()).toBe(
-      "2026-03-08T07:30:00.000Z",
-    );
+    expect(localTimeToInstant("2026-03-08", 150).toISOString()).toBe("2026-03-08T07:30:00.000Z");
     // 01:30 happens twice on 2026-11-01: the first (EDT) is used.
-    expect(zonedTimeToInstant("2026-11-01", 90, NY).toISOString()).toBe("2026-11-01T05:30:00.000Z");
+    expect(localTimeToInstant("2026-11-01", 90).toISOString()).toBe("2026-11-01T05:30:00.000Z");
   });
 
-  it("round-trips <input type=datetime-local> strings in the student's timezone", () => {
-    expect(instantToTimeZoneInput(new Date("2026-03-09T22:00:00.000Z"), NY)).toBe(
-      "2026-03-09T18:00",
-    );
-    expect(instantToTimeZoneInput(new Date("2026-11-10T15:00:00.000Z"), "Asia/Tokyo")).toBe(
-      "2026-11-11T00:00",
-    );
-    expect(timeZoneInputToInstant("2026-03-07T18:00", NY)?.toISOString()).toBe(
-      "2026-03-07T23:00:00.000Z",
-    );
-    expect(timeZoneInputToInstant("2026-03-09T18:00", NY)?.toISOString()).toBe(
-      "2026-03-09T22:00:00.000Z",
-    );
-    expect(timeZoneInputToInstant("2026-03-08T02:30", NY)?.toISOString()).toBe(
-      "2026-03-08T07:30:00.000Z",
-    );
+  it("round-trips <input type=datetime-local> strings", () => {
+    expect(instantToLocalInput(new Date("2026-03-09T22:00:00.000Z"))).toBe("2026-03-09T18:00");
+    expect(localInputToInstant("2026-03-07T18:00")?.toISOString()).toBe("2026-03-07T23:00:00.000Z");
+    expect(localInputToInstant("2026-03-09T18:00")?.toISOString()).toBe("2026-03-09T22:00:00.000Z");
+    expect(localInputToInstant("2026-03-08T02:30")?.toISOString()).toBe("2026-03-08T07:30:00.000Z");
     for (const bad of ["", "2026-02-30T10:00", "2026-03-10T25:00", "not-a-date"]) {
-      expect(timeZoneInputToInstant(bad, NY)).toBeNull();
+      expect(localInputToInstant(bad)).toBeNull();
     }
+    vi.stubEnv("TZ", "Asia/Tokyo");
+    expect(instantToLocalInput(new Date("2026-11-10T15:00:00.000Z"))).toBe("2026-11-11T00:00");
   });
 });
 
@@ -77,7 +68,6 @@ describe("study schedule", () => {
     const test = { kind: "instant" as const, at: new Date("2026-03-10T14:00:00Z") }; // Tue 10:00
     const r = computeStudySchedule({
       now,
-      timeZone: NY,
       availability: every("18:00", "20:00"),
       test,
       topics: ["Enzymes", "Respiration"],
@@ -103,7 +93,6 @@ describe("study schedule", () => {
   it("with only a date known, schedules nothing on the test day itself", () => {
     const r = computeStudySchedule({
       now,
-      timeZone: NY,
       availability: every("06:00", "08:00"),
       test: { kind: "date", date: "2026-03-10" },
       topics: [],
@@ -114,7 +103,7 @@ describe("study schedule", () => {
   });
 
   it("an unknown date is unscheduled; no availability or no time is said, not invented", () => {
-    const base = { now, timeZone: NY, topics: ["A"] };
+    const base = { now, topics: ["A"] };
     expect(
       computeStudySchedule({
         ...base,
@@ -150,7 +139,6 @@ describe("study schedule", () => {
     const evening = new Date("2026-03-05T23:30:00Z"); // 18:30 EST, inside today's window
     const r = computeStudySchedule({
       now: evening,
-      timeZone: NY,
       availability: every("18:00", "20:00"),
       test: { kind: "instant", at: new Date("2026-03-06T23:59:00Z") },
       topics: [],
@@ -160,13 +148,14 @@ describe("study schedule", () => {
       expect(b.startsAt.getTime()).toBeGreaterThanOrEqual(evening.getTime());
   });
 
-  it("holds its rules for many random cases across timezones (property check)", () => {
+  it("holds its rules for many random cases on five clocks (property check)", () => {
     let seed = 42;
     const rand = () => (seed = (seed * 1_103_515_245 + 12_345) % 2_147_483_648) / 2_147_483_648;
     const zones = [NY, "Europe/London", "Asia/Tokyo", "Australia/Sydney", "Asia/Kolkata"];
     let scheduled = 0;
     for (let i = 0; i < 300; i++) {
       const tz = zones[i % zones.length]!;
+      vi.stubEnv("TZ", tz);
       const start = Math.floor(rand() * 22) * 60;
       const len = 30 + Math.floor(rand() * 180);
       const end = Math.min(start + len, 23 * 60 + 59);
@@ -178,7 +167,6 @@ describe("study schedule", () => {
       const testAt = new Date(now.getTime() + rand() * 20 * 86_400_000);
       const r = computeStudySchedule({
         now,
-        timeZone: tz,
         availability: every(hm(start), hm(end)),
         test:
           rand() < 0.5

@@ -340,7 +340,6 @@ export async function loadAssistanceContext(
     userId: string;
     taskId: string;
     now: Date;
-    timeZone: string;
     action?: AssistanceAction;
   },
 ): Promise<LiveAssistanceContext | null> {
@@ -396,17 +395,14 @@ export async function loadAssistanceContext(
     ? isRestrictedAssessment(usableAssignment, input.now)
     : false;
 
-  const deadline = effectiveDeadline(
-    {
-      manualDueAt: task.manualContext?.dueAt ?? null,
-      manualDueDate: task.manualContext?.dueDate
-        ? dbDateToDateOnly(task.manualContext.dueDate)
-        : null,
-      canvasDueAt: usableAssignment?.dueAt ?? null,
-      googleDueDate: task.dueDate ? dbDateToDateOnly(task.dueDate) : null,
-    },
-    input.timeZone,
-  );
+  const deadline = effectiveDeadline({
+    manualDueAt: task.manualContext?.dueAt ?? null,
+    manualDueDate: task.manualContext?.dueDate
+      ? dbDateToDateOnly(task.manualContext.dueDate)
+      : null,
+    canvasDueAt: usableAssignment?.dueAt ?? null,
+    googleDueDate: task.dueDate ? dbDateToDateOnly(task.dueDate) : null,
+  });
 
   const requirementLines = [
     ...(task.manualContext?.requirements ?? "").split("\n"),

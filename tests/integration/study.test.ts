@@ -8,6 +8,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { updatePreferences, type Prisma } from "@scholar/db";
+import { localDate } from "@scholar/domain";
 import {
   confirmTest,
   createStudyProposal,
@@ -29,7 +30,7 @@ import {
   type ScriptStep,
 } from "@scholar/testing";
 import { resetDatabase, testDb } from "../support/db-helpers.ts";
-import { assistanceStudent, mockAi, TZ, worker } from "../support/assistance-fixtures.ts";
+import { assistanceStudent, mockAi, worker } from "../support/assistance-fixtures.ts";
 
 const db = testDb();
 afterAll(() => db.$disconnect());
@@ -45,7 +46,7 @@ const EVENINGS = Object.fromEntries(
 );
 
 async function candidates(s: Student) {
-  return listTestCandidates(db, { userId: s.user.id, now: s.clock.now(), timeZone: TZ });
+  return listTestCandidates(db, { userId: s.user.id, now: s.clock.now() });
 }
 
 /** Confirm the "BIO 110 Unit 4 Test" calendar suggestion as-is. */
@@ -69,7 +70,7 @@ async function confirmUnit4(s: Student, extra: Partial<ConfirmTestInput> = {}) {
 }
 
 async function pageIds(s: Student, testId: string, titles: string[]) {
-  const detail = await getTestDetail(db, { userId: s.user.id, testId, timeZone: TZ });
+  const detail = await getTestDetail(db, { userId: s.user.id, testId });
   return titles.map((t) => detail!.material.find((m) => m.title === t)!.id);
 }
 
@@ -95,7 +96,6 @@ async function approve(s: Student, proposalId: string, payloadHash: string) {
       decision: "approve",
       expectedHash: payloadHash,
       idempotencyKey: randomUUID(),
-      timeZone: TZ,
     },
   );
   if (!d.ok) throw new Error(`approve failed: ${d.code} ${d.message}`);
@@ -194,7 +194,7 @@ describe("study packs (S18, S20)", () => {
     const { testId, candidate } = await confirmUnit4(s);
     const testAt = new Date((candidate.date as { at: string }).at);
 
-    const detail = await getTestDetail(db, { userId: s.user.id, testId, timeZone: TZ });
+    const detail = await getTestDetail(db, { userId: s.user.id, testId });
     expect(detail!.material.find((m) => m.title.startsWith("Unit 4"))?.suggested).toBe(true);
     expect(detail!.material.map((m) => m.title)).not.toContain("Argument structure (synthetic)");
 
@@ -301,9 +301,8 @@ describe("study packs (S18, S20)", () => {
     const r = await rescheduleStudyPlan(db, { userId: s.user.id, planId, now: s.clock.now() });
     expect(r.ok && r.data.status).toBe("scheduled");
     const plan = (await getStudyPlanView(db, s.user.id, planId))!;
-    const day = (iso: string) =>
-      new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date(iso));
-    for (const x of plan.schedule.sessions) expect(day(x.startsAt) < "2026-11-12").toBe(true);
+    for (const x of plan.schedule.sessions)
+      expect(localDate(new Date(x.startsAt)) < "2026-11-12").toBe(true);
   });
 
   it("a page or test change after approval invalidates the run without a model call (S11)", async () => {
@@ -462,7 +461,7 @@ describe("practice attempts and ownership", () => {
     const planId = view.execution!.studyPlanId!;
     const q = (await getStudyPlanView(db, alice.user.id, planId))!.questions[0]!;
 
-    expect(await getTestDetail(db, { userId: bob.user.id, testId, timeZone: TZ })).toBeNull();
+    expect(await getTestDetail(db, { userId: bob.user.id, testId })).toBeNull();
     expect(await getStudyPlanView(db, bob.user.id, planId)).toBeNull();
     const p = await proposeStudy(bob, testId, { notes: "x" }, bob.user.id);
     expect(p.ok ? null : p.status).toBe(404);

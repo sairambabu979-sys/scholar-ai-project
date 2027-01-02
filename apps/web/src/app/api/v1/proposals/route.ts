@@ -8,7 +8,7 @@ import {
 } from "@scholar/services";
 import { ApiError, apiRoute, outcomeResponse, readJson } from "@/lib/api";
 import { db } from "@/lib/db";
-import { aiAvailability, userTimeZone } from "@/lib/services";
+import { aiAvailability } from "@/lib/services";
 
 export const dynamic = "force-dynamic";
 
@@ -72,7 +72,6 @@ export const POST = apiRoute(
       action: input.action,
       parameters: assistParams,
       maxCostUsd: input.maxCostUsd,
-      timeZone: await userTimeZone(user.id),
       requestId,
     });
     return outcomeResponse(r, requestId);

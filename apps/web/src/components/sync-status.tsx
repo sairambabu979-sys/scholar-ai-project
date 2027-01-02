@@ -39,7 +39,6 @@ const ERROR_HELP: Record<string, string> = {
 };
 
 export function SyncStatus(props: {
-  timezone: string;
   mode: "mock" | "live";
   provider?: "google_tasks" | "canvas";
   status: string;
@@ -49,7 +48,7 @@ export function SyncStatus(props: {
   lastErrorCode: string | null;
   activeJobStatus?: string | null;
 }) {
-  const fmt = (d: Date | null) => (d ? formatInstant(d, props.timezone) : "never");
+  const fmt = (d: Date | null) => (d ? formatInstant(d) : "never");
   const warn =
     props.freshness === "stale" || props.freshness === "failing" || props.status !== "active";
   const state =

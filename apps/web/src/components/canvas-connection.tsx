@@ -12,8 +12,7 @@ export function CanvasConnection(props: {
   returnTo: "/onboarding" | "/settings";
   showDisconnect: boolean;
 }) {
-  const { profile, activeCanvas, canvasAvailability, canvasOrigin, canvasCourseCount } =
-    props.state;
+  const { activeCanvas, canvasAvailability, canvasOrigin, canvasCourseCount } = props.state;
   const unavailable = (
     <p className="notice" data-testid="canvas-unavailable">
       Canvas isn&apos;t set up. To read your courses, add <code>CANVAS_BASE_URL</code> and your
@@ -27,7 +26,6 @@ export function CanvasConnection(props: {
     return (
       <div className="stack" data-testid="canvas-connected">
         <SyncStatus
-          timezone={profile.timezone}
           mode={activeCanvas.mode}
           provider="canvas"
           status={activeCanvas.status}

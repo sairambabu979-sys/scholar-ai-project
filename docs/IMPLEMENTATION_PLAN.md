@@ -619,6 +619,7 @@ setup steps that need no Google sign-in.
 | 2026-12-29 | Polish (`claude/post-v2-polish`): profile timezone for exact test times, expanded A28 checks across Phase 7–8 pages, non-breaking `npm audit fix`, Claude 5.6 pricing added.                                                                                                                       |
 | 2027-01-01 | Visual redesign: full-screen front page at `/` for signed-out visitors; every page opens with the same sky, floating class pages, two-style headline and glass menu. Sidebar, WebGL background and dark mode removed; on the dashboard, Task sync moves beside the tasks. No change to data or AI. |
 | 2027-01-01 | Site renamed from Scholar AI to DoMyDamnHW in everything the student sees; repository, packages, database and prompts keep the old name. Fixed a browser error when switching pages.                                                                                                               |
+| 2027-01-01 | Timezone removed at the owner's request: the setting, the setup step, the notice and the labels. Dates and times follow the computer's clock; `users.timezone` stays in the database, unused.                                                                                                      |
 
 ## Polish on branch `claude/post-v2-polish` (2026-12-29)
 

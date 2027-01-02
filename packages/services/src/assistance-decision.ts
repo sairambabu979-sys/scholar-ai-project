@@ -59,7 +59,6 @@ export interface DecisionInput {
   decision: "approve" | "reject";
   expectedHash: string;
   idempotencyKey: string;
-  timeZone: string;
   requestId?: string;
 }
 
@@ -69,7 +68,7 @@ export interface DecisionInput {
  */
 export async function sourceDriftReason(
   db: Db | Prisma.TransactionClient,
-  input: { userId: string; payload: ProposalPayload | StudyPayload; now: Date; timeZone: string },
+  input: { userId: string; payload: ProposalPayload | StudyPayload; now: Date },
 ): Promise<string | null> {
   if (isStudyPayload(input.payload))
     return studyDriftReason(db, { userId: input.userId, payload: input.payload });
@@ -78,7 +77,7 @@ export async function sourceDriftReason(
 
 async function assignmentDriftReason(
   db: Db | Prisma.TransactionClient,
-  input: { userId: string; payload: ProposalPayload; now: Date; timeZone: string },
+  input: { userId: string; payload: ProposalPayload; now: Date },
 ): Promise<string | null> {
   // Proposals from before course modes bind a different policy shape: never run them.
   if (input.payload.version !== PAYLOAD_VERSION || !isAssistanceAction(input.payload.action))
@@ -87,7 +86,6 @@ async function assignmentDriftReason(
     userId: input.userId,
     taskId: input.payload.taskId,
     now: input.now,
-    timeZone: input.timeZone,
     action: input.payload.action,
   });
   if (!ctx) return "task_unavailable";
@@ -246,7 +244,6 @@ export async function decideProposal(
         userId: input.userId,
         payload,
         now,
-        timeZone: input.timeZone,
       });
       if (drift) {
         await closeOpenProposal(tx, {

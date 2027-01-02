@@ -15,7 +15,7 @@ prompts sent to the AI keep that name.
 
 ## Current status
 
-**Phase 1 (mock mode)** — demo sign-in → timezone → connect the _mock_ Google Tasks adapter →
+**Phase 1 (mock mode)** — demo sign-in → connect the _mock_ Google Tasks adapter →
 choose lists → background worker imports tasks → dashboard (overdue / today / next 7 days /
 later / no date / completed) with sync freshness, manual sync and disconnect. Durable Postgres
 job queue and worker. Strict configuration validation.

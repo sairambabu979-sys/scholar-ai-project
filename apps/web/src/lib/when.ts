@@ -1,4 +1,4 @@
-import { daysBetween, todayInTimeZone, type DateOnly } from "@scholar/domain";
+import { daysBetween, localDate, type DateOnly } from "@scholar/domain";
 import type { TestDateJson } from "@scholar/services";
 
 /** How far off a deadline is, in words: "Overdue by 2 days", "Due tomorrow", "Due in 6 days". */
@@ -11,7 +11,7 @@ export function dueInWords(today: DateOnly, due: DateOnly): string {
 }
 
 /** The calendar day a test falls on for the student, or null when its date is not known. */
-export function testDay(date: TestDateJson, timeZone: string): DateOnly | null {
-  if (date.kind === "instant") return todayInTimeZone(new Date(date.at), timeZone);
+export function testDay(date: TestDateJson): DateOnly | null {
+  if (date.kind === "instant") return localDate(new Date(date.at));
   return date.kind === "date" ? date.date : null;
 }

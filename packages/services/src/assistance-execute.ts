@@ -258,15 +258,10 @@ async function claimExecution(deps: ExecuteDeps, input: ExecuteInput, now: Date)
       return close("invalidated", "payload_integrity");
     if (!(await hasAiConsent(tx, input.userId))) return close("invalidated", "consent_withdrawn");
 
-    const user = await tx.user.findUniqueOrThrow({
-      where: { id: input.userId },
-      select: { timezone: true },
-    });
     const drift = await sourceDriftReason(tx, {
       userId: input.userId,
       payload,
       now,
-      timeZone: user.timezone ?? "UTC",
     });
     if (drift) return close("invalidated", drift);
     // Course modes govern assignment help only; test prep is study material (decision 1).

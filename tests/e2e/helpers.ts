@@ -2,8 +2,8 @@ import path from "node:path";
 import { expect, type Browser, type Page, type TestInfo } from "@playwright/test";
 
 export const DEMO_PASSWORD = "e2e-demo-password";
-export const ALICE = "demo.student@scholar.example"; // America/New_York
-export const BOB = "demo.second@scholar.example"; // Asia/Tokyo
+export const ALICE = "demo.student@scholar.example";
+export const BOB = "demo.second@scholar.example";
 const AUTH_DIR = path.join(import.meta.dirname, ".auth");
 export const ALICE_STATE = path.join(AUTH_DIR, "alice.json");
 export const BOB_STATE = path.join(AUTH_DIR, "bob.json");
@@ -49,11 +49,7 @@ export async function signOut(page: Page) {
   await page.waitForURL(/\/sign-in$/);
 }
 
-/** A page for a user whose session was stored by the setup project. */
-/**
- * A page signed in from `state`. The browser timezone is pinned (default: Alice's zone) so
- * the device-timezone notice does not depend on the machine running the tests.
- */
+/** A page for a user whose session was stored by the setup project, in a browser on this clock. */
 export async function pageAs(
   browser: Browser,
   testInfo: TestInfo,

@@ -395,7 +395,7 @@ export interface TaskAssistanceView {
 
 export async function getTaskAssistance(
   deps: { db: Db; now: Date; ai: AiAvailability },
-  input: { userId: string; taskId: string; timeZone: string },
+  input: { userId: string; taskId: string },
 ): Promise<TaskAssistanceView | null> {
   const ctx = await loadAssistanceContext(deps.db, { ...input, now: deps.now });
   if (!ctx) return null;

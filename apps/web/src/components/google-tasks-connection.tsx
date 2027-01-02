@@ -12,7 +12,7 @@ export function GoogleTasksConnection(props: {
   returnTo: "/onboarding" | "/settings";
   showDisconnect: boolean;
 }) {
-  const { env, profile, activeGoogle } = props.state;
+  const { env, activeGoogle } = props.state;
   const mockMode = env.integrationsMode === "mock";
 
   const connectHelp = mockMode ? (
@@ -53,7 +53,6 @@ export function GoogleTasksConnection(props: {
   return (
     <div className="stack">
       <SyncStatus
-        timezone={profile.timezone}
         mode={g.mode}
         status={g.status}
         freshness={g.freshness}

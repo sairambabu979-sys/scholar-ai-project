@@ -10,6 +10,11 @@ const PORT = 3100;
 const APP_URL = `http://localhost:${PORT}`;
 const DATABASE_URL = testDatabaseUrl();
 
+// The app follows the computer's clock: the servers inherit this one, and the browser gets the same.
+// Without it the tests would depend on the computer running them (GitHub's run in UTC).
+const CLOCK = "America/New_York";
+process.env.TZ = CLOCK;
+
 // The owner's .env.local fills every variable not set here, so blank the live settings: the test
 // servers never get a real account, token or key, and demo sign-in is not refused (as in CI).
 const ownerSettings = Object.fromEntries(
@@ -57,9 +62,7 @@ export default defineConfig({
   reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
   use: {
     baseURL: APP_URL,
-    // The demo student's saved zone. In any other zone (GitHub runs in UTC) the timezone notice floats
-    // over part of every page.
-    timezoneId: "America/New_York",
+    timezoneId: CLOCK,
     trace: "retain-on-failure",
     ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE
       ? { launchOptions: { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE } }

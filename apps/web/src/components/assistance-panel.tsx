@@ -87,7 +87,6 @@ export function AssistancePanel(props: {
   taskId: string;
   view: TaskAssistanceView;
   notice: string[];
-  timeZone: string;
 }) {
   const { view } = props;
   const inFlight = view.proposals.some((p) => p.status === "approved" || p.status === "executing");

@@ -136,5 +136,5 @@ test("primary controls across dashboard, task help, study prep and settings have
   await tabUntilFocused(page, page.getByRole("button", { name: "Recompute schedule" }));
 
   await page.goto("/settings");
-  await tabUntilFocused(page, page.getByRole("button", { name: "Save timezone" }));
+  await tabUntilFocused(page, page.getByRole("button", { name: "Save availability" }));
 });

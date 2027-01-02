@@ -21,8 +21,8 @@ export async function resetDatabase(db: Db): Promise<void> {
     RESTART IDENTITY CASCADE`);
 }
 
-export async function createUser(db: Db, email: string, timezone = "UTC") {
-  const user = await db.user.create({ data: { email, name: email.split("@")[0]!, timezone } });
+export async function createUser(db: Db, email: string) {
+  const user = await db.user.create({ data: { email, name: email.split("@")[0]! } });
   await db.preference.create({ data: { userId: user.id } });
   return user;
 }

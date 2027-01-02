@@ -13,9 +13,9 @@ import {
 } from "@scholar/db";
 import {
   extractCanvasAssignmentRefs,
+  localDate,
   rankCandidates,
   systemClock,
-  todayInTimeZone,
 } from "@scholar/domain";
 import {
   aiAvailabilityFromEnv,
@@ -95,13 +95,12 @@ export type ConnectResult =
 
 export async function connectGoogleTasks(
   user: SessionUser,
-  timezone: string,
   returnPath: ReturnPath,
   requestId?: string,
 ): Promise<ConnectResult> {
   const env = serverEnv();
   if (env.integrationsMode === "mock") {
-    const anchor = todayInTimeZone(new Date(), timezone);
+    const anchor = localDate(new Date());
     const integration = await connectMockGoogleTasks(db(), user.id, anchor, requestId);
     const job = await requestSync(user.id, integration.id, "initial", requestId);
     return { kind: "connected", integrationId: integration.id, jobId: job.id, mode: "mock" };
@@ -150,18 +149,6 @@ export function aiAvailability(): AiAvailability {
   return aiAvailabilityFromEnv(serverEnv());
 }
 
-/** The signed-in user's display timezone (server-side source of truth). */
-export async function userTimeZone(userId: string): Promise<string> {
-  const u = await db().user.findUnique({ where: { id: userId }, select: { timezone: true } });
-  return u?.timezone ?? "UTC";
-}
-
-/** The saved timezone, or null when none has been chosen yet (UTC is then only a fallback). */
-export async function savedTimeZone(userId: string): Promise<string | null> {
-  const u = await db().user.findUnique({ where: { id: userId }, select: { timezone: true } });
-  return u?.timezone ?? null;
-}
-
 export type CanvasAvailability = "mock" | "live" | "unavailable";
 
 export function canvasAvailability(): CanvasAvailability {
@@ -186,14 +173,10 @@ const CANVAS_CONNECT_ERRORS: Record<string, string> = {
     "Canvas answered in an unexpected way. Check that CANVAS_BASE_URL is your school's Canvas address.",
 };
 
-export async function connectCanvas(
-  user: SessionUser,
-  timezone: string,
-  requestId?: string,
-): Promise<ConnectResult> {
+export async function connectCanvas(user: SessionUser, requestId?: string): Promise<ConnectResult> {
   const availability = canvasAvailability();
   if (availability === "mock") {
-    const anchor = todayInTimeZone(new Date(), timezone);
+    const anchor = localDate(new Date());
     const integration = await connectMockCanvas(
       db(),
       user.id,
@@ -237,7 +220,7 @@ export async function connectCanvas(
 }
 
 /** Ranked Canvas assignment candidates for an owned task. Never links anything. */
-export async function linkCandidates(userId: string, taskId: string, timezone: string) {
+export async function linkCandidates(userId: string, taskId: string) {
   const ctx = await getTaskContext(db(), userId, taskId);
   if (!ctx) return null;
   const [origins, assignments] = await Promise.all([
@@ -254,7 +237,7 @@ export async function linkCandidates(userId: string, taskId: string, timezone: s
       courseName: a.course.name,
       courseCode: a.course.courseCode,
       courseExternalId: a.course.externalId,
-      dueDate: a.dueAt ? todayInTimeZone(a.dueAt, timezone) : null,
+      dueDate: a.dueAt ? localDate(a.dueAt) : null,
       available: a.available,
     })),
     refs,

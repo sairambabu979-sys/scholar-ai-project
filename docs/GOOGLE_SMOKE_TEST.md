@@ -17,7 +17,7 @@ delete during the test.
 | 3   | Approve                                                                          | Back on Setup with "Google Tasks connected (read-only)"; your lists appear within ~30 s                 |
 | 4   | Select only the disposable list → **Save list selection**                        | "Imported"; dashboard shows its tasks, nothing from other lists                                         |
 | 5   | Check the task due tomorrow                                                      | Dashboard shows tomorrow's date (no off-by-one)                                                         |
-| 6   | In Settings change timezone (e.g. to `Asia/Tokyo`), reload dashboard             | The task's **due date text does not change**; only "today" may shift                                    |
+| 6   | _Retired on 2027-01-01: the setting it checked was removed. Skip it._            | —                                                                                                       |
 | 7   | In Google Tasks, delete the throwaway task; press **Sync now**                   | It disappears from the dashboard                                                                        |
 | 8   | In Google Tasks, confirm nothing was modified by DoMyDamnHW                      | No task edited, completed, or created                                                                   |
 | 9   | Settings → **Disconnect…** (tick "delete imported tasks") → Confirm              | Notice says access was revoked at Google (or tells you to remove it manually if Google did not confirm) |

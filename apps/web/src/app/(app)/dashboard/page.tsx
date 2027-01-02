@@ -5,7 +5,7 @@ import {
   formatDateOnly,
   effectiveDeadline,
   groupByBucket,
-  todayInTimeZone,
+  localDate,
   type DashboardBucket,
 } from "@scholar/domain";
 import { requirePageUser } from "@/lib/session";
@@ -34,18 +34,14 @@ export default async function DashboardPage() {
   if (!state.profile.preference.onboardingCompletedAt && !state.activeGoogle)
     redirect("/onboarding");
 
-  const tz = state.profile.timezone;
-  const today = todayInTimeZone(state.now, tz);
+  const today = localDate(state.now);
   const tasks: DashboardTask[] = (await listDashboardTasks(db(), user.id)).map((t) => {
-    const deadline = effectiveDeadline(
-      {
-        manualDueAt: t.manualContext?.dueAt,
-        manualDueDate: t.manualContext?.dueDate,
-        canvasDueAt: t.link?.assignment.available ? t.link.assignment.dueAt : null,
-        googleDueDate: t.dueDate,
-      },
-      tz,
-    );
+    const deadline = effectiveDeadline({
+      manualDueAt: t.manualContext?.dueAt,
+      manualDueDate: t.manualContext?.dueDate,
+      canvasDueAt: t.link?.assignment.available ? t.link.assignment.dueAt : null,
+      googleDueDate: t.dueDate,
+    });
     return { ...t, deadline, dueDate: deadline?.date ?? null };
   });
   const groups = groupByBucket(tasks, today);
@@ -70,16 +66,14 @@ export default async function DashboardPage() {
         </p>
         <p className="hero-fact" data-testid="today-line">
           <strong>{formatDateOnly(today)}</strong>
-          <span>Timezone: {tz}</span>
         </p>
       </Hero>
-      <DashboardBuckets sections={SECTIONS} groups={groups} today={today} timeZone={tz}>
+      <DashboardBuckets sections={SECTIONS} groups={groups} today={today}>
         <section className="sync-strip" aria-labelledby="sync-heading">
           <h2 id="sync-heading">Task sync</h2>
           {g ? (
             <>
               <SyncStatus
-                timezone={tz}
                 mode={g.mode}
                 status={g.status}
                 freshness={g.freshness}

@@ -2,7 +2,7 @@ import { systemClock } from "@scholar/domain";
 import { getTaskAssistance } from "@scholar/services";
 import { apiRoute, jsonData, notFound, parseId } from "@/lib/api";
 import { db } from "@/lib/db";
-import { aiAvailability, userTimeZone } from "@/lib/services";
+import { aiAvailability } from "@/lib/services";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +14,7 @@ export const GET = apiRoute<{ id: string }>({}, async ({ user, requestId }, para
   const taskId = parseId(params.id);
   const view = await getTaskAssistance(
     { db: db(), now: systemClock.now(), ai: aiAvailability() },
-    { userId: user.id, taskId, timeZone: await userTimeZone(user.id) },
+    { userId: user.id, taskId },
   );
   if (!view) throw notFound();
   return jsonData(view, requestId);

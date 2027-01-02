@@ -3,13 +3,12 @@ import { systemClock } from "@scholar/domain";
 import { confirmTest, listTests } from "@scholar/services";
 import { apiRoute, jsonData, outcomeResponse, readJson } from "@/lib/api";
 import { db } from "@/lib/db";
-import { userTimeZone } from "@/lib/services";
 import { testDateSchema, topicsSchema } from "./schemas";
 
 export const dynamic = "force-dynamic";
 
 export const GET = apiRoute({}, async ({ user, requestId }) =>
-  jsonData(await listTests(db(), user.id, await userTimeZone(user.id)), requestId),
+  jsonData(await listTests(db(), user.id), requestId),
 );
 
 const body = z

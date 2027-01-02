@@ -17,7 +17,6 @@ export const GET = apiRoute({}, async ({ user, requestId }) => {
       id: profile.id,
       name: profile.name,
       email: profile.email,
-      timezone: profile.timezone,
       onboardingCompleted: Boolean(profile.preference.onboardingCompletedAt),
       syncEnabled: profile.preference.syncEnabled,
       consent: {
