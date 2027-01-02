@@ -63,6 +63,7 @@ test("the mouse marks up the pages on the dashboard, also after scrolling", asyn
 });
 
 test("moving to another page keeps the artwork, without counting up again", async ({ page }) => {
+  const errors = watchErrors(page);
   let downloads = 0;
   page.on("request", (r) => {
     if (r.url().includes("pages-plain")) downloads++;
@@ -76,6 +77,7 @@ test("moving to another page keeps the artwork, without counting up again", asyn
   expect(await page.locator(".hero [data-waiting]").isVisible(), "the loading counter").toBe(false);
   await expect.poll(async () => (await countPixels(page)).paper).toBeGreaterThan(PAPER);
   expect(downloads).toBe(before);
+  expect(errors).toEqual([]);
 });
 
 test("with reduced motion, the headline and the pages are simply there", async ({ page }) => {

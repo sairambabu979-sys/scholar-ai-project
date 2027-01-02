@@ -50,6 +50,9 @@ export function PagesCanvas(props: { pages: Pages | null; view: RefObject<View> 
   useEffect(() => {
     const canvas = canvasRef.current!;
     const hero = canvas.parentElement!;
+    // Kept, because leaving the page measures once more, after React has emptied the refs.
+    const imageArea = imageRef.current!;
+    const unit = unitRef.current!;
     const [layer, mask, brush, small] = Array.from({ length: 4 }, () =>
       document.createElement("canvas"),
     ) as [HTMLCanvasElement, HTMLCanvasElement, HTMLCanvasElement, HTMLCanvasElement];
@@ -77,11 +80,11 @@ export function PagesCanvas(props: { pages: Pages | null; view: RefObject<View> 
 
     function measure() {
       const h = hero.getBoundingClientRect();
-      const i = imageRef.current!.getBoundingClientRect();
+      const i = imageArea.getBoundingClientRect();
       dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
       heroBox = { x: h.x, y: h.y, w: h.width, h: h.height };
       image = { x: i.x - h.x, y: i.y - h.y, w: i.width, h: i.height };
-      radius = BRUSH_RADIUS * (unitRef.current!.getBoundingClientRect().width / 100);
+      radius = BRUSH_RADIUS * (unit.getBoundingClientRect().width / 100);
       brushHalf = Math.round(radius * MASK_SCALE);
       for (const c of [canvas, layer]) {
         c.width = Math.round(h.width * dpr);
